@@ -2,6 +2,7 @@
 # Semua angka di sini adalah parameter hasil pengujian sebelumnya;
 # mengubahnya berarti strategi baru yang harus diuji ulang.
 
+mode: dry_run              # dry_run | live (live tetap terkunci: butuh env LIVE_TRADING=true + flag CLI)
 simbol: BTCUSDT            # kontrak perpetual (di Hyperliquid: BTC)
 modal_awal: 50.0           # ekuitas awal simulasi (USDT)
 
@@ -55,3 +56,16 @@ biaya:                     # asumsi simulasi paper/backtest
 
 jurnal:
   path: logs/journal.jsonl
+
+tp_manual:                 # take-profit manual (diatur juga dari dashboard)
+  aktif: false             # false = hanya trailing stop seperti strategi teruji
+  r_multiple: 2.0          # target tetap sekian R dari entry bila aktif;
+                           # posisi ditutup di TP atau trailing/SL, mana dulu
+
+sl_manual:                 # stop-loss manual (diatur juga dari dashboard)
+  aktif: false             # false = stop swing pullback + 0,5 x ATR (teruji)
+  pengali_atr: 1.5         # bila aktif: jarak stop = nilai ini x ATR14 15m
+
+dashboard:
+  host: 127.0.0.1          # jangan ubah ke 0.0.0.0 tanpa token/reverse-proxy
+  port: 8787

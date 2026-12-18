@@ -6,3 +6,4 @@ logs/
 data/
 .cache/
 .venv/
+config.yaml.bak

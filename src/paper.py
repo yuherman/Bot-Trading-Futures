@@ -8,7 +8,11 @@ Model fill per candle 15m tertutup (konservatif, tanpa lookahead):
   dianggap kena stop (asumsi terburuk).
 - Trailing dinilai per candle tertutup: setelah profit maksimum mencapai
   aktivasi R, stop mengikuti ekstrem menguntungkan sejauh jarak trail dan
-  hanya bergerak mengunci profit (ratchet satu arah). Tidak ada TP tetap.
+  hanya bergerak mengunci profit (ratchet satu arah).
+- TP manual (bila aktif di config/dashboard): target tetap sekian R dari
+  harga entry. Posisi ditutup di TP manual ATAU stop/trailing, mana yang
+  tersentuh duluan; bila keduanya tersentuh dalam candle yang sama,
+  dianggap kena stop (asumsi konservatif).
 - Order kedaluwarsa setelah N candle; batal bila close menembus ekstrem
   berlawanan candle penolakan atau pemanggil membatalkannya (filter berubah).
 """
@@ -41,6 +45,7 @@ class Posisi:
     fee_entry: float
     ekstrem_menguntungkan: float  # high tertinggi (LONG) / low terendah (SHORT)
     trailing_aktif: bool = False
+    target_tp: float | None = None  # TP manual; None = hanya trailing
 
 
 @dataclass
@@ -109,6 +114,11 @@ class MesinPaper:
                 order.umur_candle = 0
                 s.harga_trigger = max(s.penolakan_high, candle.high) + \
                     self.cfg.entry.buffer_atr * s.atr
+                if self.cfg.sl_manual.aktif:
+                    # Jaga jarak stop manual tetap pengali x ATR dari
+                    # trigger baru, agar risiko R tidak berubah diam-diam.
+                    s.stop_awal = s.harga_trigger - \
+                        self.cfg.sl_manual.pengali_atr * s.atr
                 return [{"jenis": "konfirmasi_long", "ts": candle.ts,
                          "trigger_baru": s.harga_trigger}]
             if candle.close < s.penolakan_low:
@@ -136,15 +146,22 @@ class MesinPaper:
             harga = self._slippage(s.harga_trigger, arah_tx)
             fee = self._fee(harga * order.qty)
             self.ekuitas -= fee
+            risiko_awal = abs(harga - s.stop_awal)
+            target_tp = None
+            if self.cfg.tp_manual.aktif and risiko_awal > 0:
+                jarak_tp = self.cfg.tp_manual.r_multiple * risiko_awal
+                target_tp = harga + jarak_tp if s.arah == "LONG" \
+                    else harga - jarak_tp
             self.posisi = Posisi(
                 arah=s.arah, qty=order.qty, harga_entry=harga,
-                stop=s.stop_awal, risiko_awal=abs(harga - s.stop_awal),
+                stop=s.stop_awal, risiko_awal=risiko_awal,
                 ts_entry=candle.ts, fee_entry=fee,
-                ekstrem_menguntungkan=harga)
+                ekstrem_menguntungkan=harga, target_tp=target_tp)
             self.order = None
             return [{"jenis": "entry", "ts": candle.ts, "arah": s.arah,
                      "harga": harga, "qty": self.posisi.qty,
-                     "stop": s.stop_awal, "fee": fee}]
+                     "stop": s.stop_awal, "fee": fee,
+                     "target_tp": target_tp}]
 
         if order.umur_candle > self.cfg.entry.kedaluwarsa_candle:
             self.order = None
@@ -166,6 +183,13 @@ class MesinPaper:
             return [self._tutup(candle.ts, p.stop,
                                 "trailing_stop" if p.trailing_aktif
                                 else "stop_loss")]
+
+        if p.target_tp is not None:
+            kena_tp = (candle.high >= p.target_tp if p.arah == "LONG"
+                       else candle.low <= p.target_tp)
+            if kena_tp:
+                return [self._tutup(candle.ts, p.target_tp,
+                                    "take_profit_manual")]
 
         # Aktivasi + ratchet trailing, dinilai per candle tertutup.
         if p.risiko_awal > 0 and atr > 0:

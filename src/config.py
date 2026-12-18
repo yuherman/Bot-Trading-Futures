@@ -71,7 +71,26 @@ class MarketDataCfg:
 
 
 @dataclass
+class TpManualCfg:
+    aktif: bool = False
+    r_multiple: float = 2.0
+
+
+@dataclass
+class SlManualCfg:
+    aktif: bool = False
+    pengali_atr: float = 1.5
+
+
+@dataclass
+class DashboardCfg:
+    host: str = "127.0.0.1"
+    port: int = 8787
+
+
+@dataclass
 class Config:
+    mode: str = "dry_run"  # dry_run | live (live tetap terkunci, lihat main)
     simbol: str = "BTCUSDT"
     modal_awal: float = 50.0
     market_data: MarketDataCfg = field(default_factory=MarketDataCfg)
@@ -82,6 +101,9 @@ class Config:
     funding: FundingCfg = field(default_factory=FundingCfg)
     risiko: RisikoCfg = field(default_factory=RisikoCfg)
     biaya: BiayaCfg = field(default_factory=BiayaCfg)
+    tp_manual: TpManualCfg = field(default_factory=TpManualCfg)
+    sl_manual: SlManualCfg = field(default_factory=SlManualCfg)
+    dashboard: DashboardCfg = field(default_factory=DashboardCfg)
     jurnal_path: str = "logs/journal.jsonl"
 
 
@@ -98,6 +120,7 @@ def muat_config(path: str | Path = "config.yaml") -> Config:
     if not p.exists():
         return cfg
     data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    cfg.mode = str(data.get("mode", cfg.mode)).lower()
     cfg.simbol = data.get("simbol", cfg.simbol)
     cfg.modal_awal = float(data.get("modal_awal", cfg.modal_awal))
     _isi(cfg.market_data, data.get("market_data"))
@@ -108,6 +131,9 @@ def muat_config(path: str | Path = "config.yaml") -> Config:
     _isi(cfg.funding, data.get("funding"))
     _isi(cfg.risiko, data.get("risiko"))
     _isi(cfg.biaya, data.get("biaya"))
+    _isi(cfg.tp_manual, data.get("tp_manual"))
+    _isi(cfg.sl_manual, data.get("sl_manual"))
+    _isi(cfg.dashboard, data.get("dashboard"))
     cfg.jurnal_path = (data.get("jurnal") or {}).get("path", cfg.jurnal_path)
     return cfg
 

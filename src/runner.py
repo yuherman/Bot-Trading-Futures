@@ -157,6 +157,13 @@ class Pelari:
                     qty=ukuran.qty, notional=ukuran.notional,
                     risiko_usdt=ukuran.risiko_usdt,
                     butuh_konfirmasi=sinyal.butuh_konfirmasi,
+                    mode_bot=self.cfg.mode,
+                    tp_manual=({"r_multiple": self.cfg.tp_manual.r_multiple}
+                               if self.cfg.tp_manual.aktif else None),
+                    sl_manual=({"pengali_atr":
+                                self.cfg.sl_manual.pengali_atr}
+                               if self.cfg.sl_manual.aktif else None),
+                    leverage_maks=self.cfg.risiko.leverage_maks,
                     alasan=sinyal.alasan, **dasar)
         if self.notifikasi:
             kirim_telegram(

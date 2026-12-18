@@ -1,6 +1,8 @@
-"""CLI bot: mode paper (simulasi live data publik) dan backtest.
+"""CLI bot: mode dry_run/paper (simulasi data publik) dan backtest.
 
-Mode live DITOLAK kecuali env LIVE_TRADING=true DAN flag
+Mode bawaan mengikuti config.yaml (`mode: dry_run|live`, bisa diubah dari
+dashboard). Memilih live di dashboard/config TIDAK cukup: mode live
+DITOLAK kecuali env LIVE_TRADING=true DAN flag
 --i-understand-the-risk; implementasinya pun baru kerangka ccxt yang
 belum teruji dan tidak mengirim order.
 """
@@ -72,7 +74,7 @@ def mode_paper(cfg, sekali: bool) -> int:
     jurnal = Jurnal(cfg.jurnal_path)
     pelari = Pelari(cfg, jurnal=jurnal, notifikasi=True)
     provider = market_data.buat_provider(cfg.market_data.provider)
-    print(f"Paper trading {cfg.simbol} via {provider.nama} modal simulasi "
+    print(f"Paper trading (dry_run) {cfg.simbol} via {provider.nama} modal simulasi "
           f"${cfg.modal_awal:.2f} — BUKAN uang sungguhan. "
           "Ctrl+C untuk berhenti.")
     ts_terakhir: int | None = None
@@ -118,8 +120,11 @@ def mode_live(cfg, paham_risiko: bool) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Bot Trading Futures")
-    parser.add_argument("--mode", choices=["paper", "backtest", "live"],
-                        default="paper")
+    parser.add_argument("--mode",
+                        choices=["dry_run", "paper", "backtest", "live"],
+                        default=None,
+                        help="tanpa flag: ikuti mode di config.yaml "
+                             "(dry_run = paper)")
     parser.add_argument("--config", default="config.yaml")
     parser.add_argument("--days", type=int, default=60,
                         help="hari historis untuk backtest")
@@ -129,7 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     cfg = muat_config(args.config)
-    if args.mode == "backtest":
+    mode = args.mode or cfg.mode
+    if mode == "backtest":
         try:
             hasil = jalankan_backtest(cfg, hari=args.days,
                                       jurnal=Jurnal(cfg.jurnal_path))
@@ -138,8 +144,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(format_laporan(hasil))
         return 0
-    if args.mode == "live":
+    if mode == "live":
         return mode_live(cfg, args.i_understand_the_risk)
+    if mode not in ("dry_run", "paper"):
+        print(f"Mode tidak dikenal di config: {mode!r} "
+              "(pakai dry_run atau live).", file=sys.stderr)
+        return 2
     return mode_paper(cfg, sekali=args.once)
 
 

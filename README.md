@@ -76,6 +76,9 @@ Flag-flag terakhir itu **log-saja, bukan gerbang entry**.
 ```bash
 pip install -r requirements.txt
 
+# Dashboard web lokal: atur leverage, mode dry_run/live, TP/SL manual
+python3 -m dashboard.server        # lalu buka http://127.0.0.1:8787
+
 # Backtest replay candle historis (data publik, tanpa API key)
 python3 -m src.main --mode backtest --days 60
 
@@ -99,6 +102,52 @@ Data pasar diambil dari API publik provider terpilih di `config.yaml`
   (geo-block) tergantung lokasi mesin. Memakai Binance adalah perubahan
   venue dari pengujian awal; hasilnya bisa berbeda dan perlu diuji ulang.
 
+## Dashboard web
+
+Dashboard lokal (Python stdlib saja, tanpa dependensi baru) untuk melihat
+status bot dan mengubah pengaturan tanpa mengedit YAML manual:
+
+```bash
+python3 -m dashboard.server                 # http://127.0.0.1:8787
+python3 -m dashboard.server --port 9000     # port lain
+DASHBOARD_TOKEN=rahasia-acak-panjang python3 -m dashboard.server
+```
+
+Yang bisa diatur dari dashboard (tersimpan ke `config.yaml`, backup otomatis
+ke `config.yaml.bak`, berlaku pada siklus bot berikutnya — bot yang sedang
+jalan perlu dimulai ulang untuk memuatnya):
+
+| Pengaturan | Arti | Batas |
+|---|---|---|
+| Mode | `dry_run` = simulasi/paper; `live` = uang sungguhan (tetap terkunci, lihat di bawah) | dry_run/live |
+| Leverage maks | Batas margin saja, bukan penentu ukuran posisi | 1-20 |
+| Risiko per trade | % ekuitas yang dipertaruhkan ke jarak stop (teruji 0,25%) | 0,05-2% |
+| TP manual | `auto` = hanya trailing stop; `manual` = target tetap sekian R dari entry, posisi ditutup di TP atau trailing/SL mana yang kena duluan | 0,5-10R |
+| SL manual | `auto` = stop swing + 0,5x ATR (teruji); `manual` = jarak stop pengali x ATR14 15m | 0,5-5x ATR |
+| Trailing aktivasi | Profit R sebelum trailing stop aktif (teruji 2,0R) | 0,5-5R |
+| Cooldown | Jeda entry setelah trade rugi (hipotesis) | 0-24 jam |
+| Simbol & provider | Kontrak dan sumber data (`hyperliquid`/`binance`) | - |
+
+Mengubah parameter dari nilai teruji berarti strategi baru yang harus diuji
+ulang (backtest + paper) sebelum dipercaya.
+
+**Keamanan dashboard:**
+
+- Bind bawaan `127.0.0.1:8787` (bagian `dashboard` di `config.yaml`, bisa
+  ditimpa env `DASHBOARD_HOST`/`DASHBOARD_PORT`).
+- Bila env `DASHBOARD_TOKEN` terisi, semua endpoint `/api/*` wajib header
+  `X-Dashboard-Token`; halaman akan meminta token dan menyimpannya di
+  `sessionStorage` browser.
+- **Jangan expose dashboard ke internet publik tanpa token dan
+  reverse-proxy HTTPS.** Siapa pun yang bisa membuka dashboard bisa mengubah
+  pengaturan bot.
+- Dashboard tidak pernah menampilkan atau menyimpan API key exchange.
+- Memilih mode `live` di dashboard **tidak cukup** untuk trading sungguhan:
+  bot tetap menolak live tanpa env `LIVE_TRADING=true` DAN flag
+  `--i-understand-the-risk`, dan implementasi live-nya baru kerangka belum
+  teruji yang tidak mengirim order.
+
+
 ## Konfigurasi
 
 Semua parameter ada di `config.yaml` (terkommentari). Rahasia hanya lewat
@@ -108,6 +157,8 @@ variabel lingkungan — salin `.env.example` menjadi `.env` dan isi di sana;
 - `BINANCE_API_KEY` / `BINANCE_API_SECRET` — hanya untuk kerangka mode live.
 - `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` — notifikasi opsional; kosong =
   mati.
+- `DASHBOARD_TOKEN` — token dashboard web; kosong = tanpa token (hanya aman
+  di localhost).
 
 ## Peringatan risiko
 
@@ -131,5 +182,6 @@ src/journal.py       jurnal JSONL (UTC + WIB)
 src/notify.py        notifikasi Telegram opsional
 src/backtest.py      replay historis + laporan ringkas
 src/main.py          CLI paper/backtest (+ kerangka live terkunci)
+dashboard/           dashboard web lokal (server stdlib + halaman statis)
 tests/               unit test data sintetis
 ```

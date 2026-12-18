@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Bot Trading Futures</title>
+<style>
+  :root {
+    --bg: #0f1419; --kartu: #1a222c; --teks: #e6edf3; --redup: #9fb0c0;
+    --aksen: #2f81f7; --bahaya: #d29922; --gagal: #f85149; --ok: #3fb950;
+    --garis: #2d3844;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--teks); line-height: 1.45; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  .sub { color: var(--redup); margin: 0 0 20px; }
+  .kartu { background: var(--kartu); border: 1px solid var(--garis);
+           border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .grid-status { display: grid; gap: 12px;
+                 grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .stat .label { color: var(--redup); font-size: .8rem; text-transform: uppercase;
+                 letter-spacing: .04em; }
+  .stat .nilai { font-size: 1.15rem; font-weight: 600; margin-top: 2px;
+                 overflow-wrap: anywhere; }
+  .grid-form { display: grid; gap: 14px;
+               grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 4px; }
+  .bantuan { color: var(--redup); font-size: .8rem; font-weight: 400; }
+  input, select { width: 100%; padding: 9px 10px; border-radius: 8px;
+                  border: 1px solid var(--garis); background: var(--bg);
+                  color: var(--teks); font-size: 1rem; }
+  button { background: var(--aksen); color: #fff; border: 0; border-radius: 8px;
+           padding: 10px 18px; font-size: 1rem; font-weight: 600; cursor: pointer; }
+  button.sekunder { background: transparent; color: var(--aksen);
+                    border: 1px solid var(--aksen); padding: 7px 14px;
+                    font-size: .9rem; }
+  .peringatan { border: 1px solid var(--bahaya); color: #f0d9a0;
+                background: rgba(210, 153, 34, .12); border-radius: 8px;
+                padding: 12px; margin: 14px 0; }
+  .pesan { margin-top: 12px; min-height: 1.4em; }
+  .pesan.ok { color: var(--ok); } .pesan.gagal { color: var(--gagal); }
+  .tabel-bungkus { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--garis);
+           vertical-align: top; overflow-wrap: anywhere; }
+  th { color: var(--redup); font-weight: 600; }
+  .baris-judul { display: flex; justify-content: space-between; align-items: center;
+                 gap: 12px; flex-wrap: wrap; }
+  .sembunyi { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dashboard Bot Trading Futures</h1>
+  <p class="sub">Atur leverage, mode dry_run/live, dan TP/SL manual.
+     Perubahan tersimpan ke <code>config.yaml</code> dan berlaku pada siklus
+     bot berikutnya (bot yang sedang jalan perlu dimulai ulang).</p>
+
+  <section class="kartu" aria-labelledby="judul-status">
+    <div class="baris-judul">
+      <h2 id="judul-status">Status bot</h2>
+      <button type="button" class="sekunder" id="tombol-muat-ulang">Muat ulang</button>
+    </div>
+    <div class="grid-status">
+      <div class="stat"><div class="label">Mode</div><div class="nilai" id="st-mode">-</div></div>
+      <div class="stat"><div class="label">Simbol</div><div class="nilai" id="st-simbol">-</div></div>
+      <div class="stat"><div class="label">Provider data</div><div class="nilai" id="st-provider">-</div></div>
+      <div class="stat"><div class="label">Ekuitas paper terakhir</div><div class="nilai" id="st-ekuitas">-</div></div>
+      <div class="stat"><div class="label">Tren 4H</div><div class="nilai" id="st-tren">-</div></div>
+      <div class="stat"><div class="label">Sideways</div><div class="nilai" id="st-sideways">-</div></div>
+      <div class="stat"><div class="label">Funding terakhir</div><div class="nilai" id="st-funding">-</div></div>
+      <div class="stat"><div class="label">Posisi terbuka</div><div class="nilai" id="st-posisi">-</div></div>
+    </div>
+    <div class="peringatan sembunyi" id="peringatan-live-status"></div>
+  </section>
+
+  <section class="kartu" aria-labelledby="judul-pengaturan">
+    <h2 id="judul-pengaturan">Pengaturan</h2>
+    <form id="form-pengaturan">
+      <div class="grid-form">
+        <div>
+          <label for="f-mode">Mode</label>
+          <select id="f-mode" name="mode">
+            <option value="dry_run">dry_run (simulasi/paper)</option>
+            <option value="live">live (uang sungguhan)</option>
+          </select>
+          <div class="bantuan">Memilih live di sini saja tidak mengaktifkan
+            trading sungguhan; lihat peringatan di bawah.</div>
+        </div>
+        <div>
+          <label for="f-simbol">Simbol</label>
+          <input id="f-simbol" name="simbol" type="text" maxlength="20"
+                 autocomplete="off" required>
+          <div class="bantuan">Misalnya BTCUSDT.</div>
+        </div>
+        <div>
+          <label for="f-provider">Provider data</label>
+          <select id="f-provider" name="provider">
+            <option value="hyperliquid">Hyperliquid</option>
+            <option value="binance">Binance</option>
+          </select>
+        </div>
+        <div>
+          <label for="f-leverage">Leverage maks (1-20)</label>
+          <input id="f-leverage" name="leverage_maks" type="number"
+                 min="1" max="20" step="0.5" required>
+          <div class="bantuan">Hanya batas margin, bukan penentu ukuran posisi.</div>
+        </div>
+        <div>
+          <label for="f-risiko">Risiko per trade % (0,05-2)</label>
+          <input id="f-risiko" name="risiko_persen_per_trade" type="number"
+                 min="0.05" max="2" step="0.05" required>
+          <div class="bantuan">Dihitung ke jarak stop. Teruji di 0,25%.</div>
+        </div>
+        <div>
+          <label for="f-tp-mode">Take-profit (TP)</label>
+          <select id="f-tp-mode" name="tp_mode">
+            <option value="auto">Auto (trailing stop saja)</option>
+            <option value="manual">Manual (target tetap R)</option>
+          </select>
+        </div>
+        <div>
+          <label for="f-tp-r">TP manual (R, 0,5-10)</label>
+          <input id="f-tp-r" name="tp_r_multiple" type="number"
+                 min="0.5" max="10" step="0.1" required>
+          <div class="bantuan">Posisi ditutup di TP atau trailing/SL, mana dulu.</div>
+        </div>
+        <div>
+          <label for="f-sl-mode">Stop-loss (SL)</label>
+          <select id="f-sl-mode" name="sl_mode">
+            <option value="auto">Auto (swing + 0,5x ATR)</option>
+            <option value="manual">Manual (pengali ATR)</option>
+          </select>
+        </div>
+        <div>
+          <label for="f-sl-atr">SL manual (x ATR, 0,5-5)</label>
+          <input id="f-sl-atr" name="sl_pengali_atr" type="number"
+                 min="0.5" max="5" step="0.1" required>
+          <div class="bantuan">Jarak stop = nilai ini x ATR14 15 menit.</div>
+        </div>
+        <div>
+          <label for="f-trailing">Trailing aktivasi (R, 0,5-5)</label>
+          <input id="f-trailing" name="trailing_aktivasi_r" type="number"
+                 min="0.5" max="5" step="0.1" required>
+          <div class="bantuan">Teruji di 2,0R; aktivasi 1R terbukti merugikan.</div>
+        </div>
+        <div>
+          <label for="f-cooldown">Cooldown setelah rugi (jam, 0-24)</label>
+          <input id="f-cooldown" name="cooldown_jam" type="number"
+                 min="0" max="24" step="0.5" required>
+          <div class="bantuan">0 = mati. Hipotesis, belum teruji.</div>
+        </div>
+      </div>
+
+      <div class="peringatan sembunyi" id="peringatan-live">
+        Mode live dipilih. Ini <strong>belum</strong> mengaktifkan trading
+        sungguhan: bot tetap menolak live tanpa variabel lingkungan
+        <code>LIVE_TRADING=true</code> dan flag
+        <code>--i-understand-the-risk</code>, dan implementasi live-nya pun
+        baru kerangka yang belum teruji. Strategi ini belum terbukti profit.
+      </div>
+
+      <p><button type="submit" id="tombol-simpan">Simpan pengaturan</button></p>
+      <div class="pesan" id="pesan-simpan" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <section class="kartu" aria-labelledby="judul-jurnal">
+    <h2 id="judul-jurnal">Jurnal terakhir</h2>
+    <div class="tabel-bungkus">
+      <table>
+        <thead><tr><th>Waktu (WIB)</th><th>Jenis</th><th>Rincian</th></tr></thead>
+        <tbody id="isi-jurnal"></tbody>
+      </table>
+    </div>
+    <p class="bantuan">Dashboard ini hanya untuk jaringan lokal. Jangan expose
+      ke internet publik tanpa token (<code>DASHBOARD_TOKEN</code>) dan
+      reverse-proxy HTTPS. Dashboard tidak pernah menampilkan API key.</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+function token() { return sessionStorage.getItem("dashboard_token") || ""; }
+
+async function api(path, opsi = {}) {
+  const headers = Object.assign({"Content-Type": "application/json"}, opsi.headers || {});
+  if (token()) headers["X-Dashboard-Token"] = token();
+  let respons = await fetch(path, Object.assign({}, opsi, {headers}));
+  if (respons.status === 401) {
+    const diisi = window.prompt("Dashboard ini dilindungi token. Masukkan token:");
+    if (diisi) {
+      sessionStorage.setItem("dashboard_token", diisi);
+      headers["X-Dashboard-Token"] = diisi;
+      respons = await fetch(path, Object.assign({}, opsi, {headers}));
+    }
+  }
+  const data = await respons.json().catch(() => ({}));
+  if (!respons.ok) throw new Error(data.pesan || ("HTTP " + respons.status));
+  return data;
+}
+
+function teks(id, nilai) { $(id).textContent = (nilai === null || nilai === undefined || nilai === "") ? "-" : String(nilai); }
+
+function tampilStatus(status) {
+  teks("st-mode", status.mode);
+  teks("st-simbol", status.simbol);
+  teks("st-provider", status.provider);
+  teks("st-ekuitas", "$" + Number(status.ekuitas_paper_terakhir).toFixed(2));
+  teks("st-tren", status.tren_terakhir);
+  teks("st-sideways", status.sideways_terakhir);
+  const f = status.funding_terakhir;
+  teks("st-funding", f ? (Number(f.persen_per_4j).toFixed(4) + "%/4j (" + (f.sumber || "-") + ")") : null);
+  const p = status.posisi_terbuka;
+  teks("st-posisi", p ? (p.arah + " @ " + p.harga_entry + ", stop " + p.stop +
+       (p.target_tp ? ", TP " + Number(p.target_tp).toFixed(2) : "")) : "tidak ada");
+  const peringatan = $("peringatan-live-status");
+  if (status.mode === "live") {
+    peringatan.textContent = status.peringatan_live;
+    peringatan.classList.remove("sembunyi");
+  } else {
+    peringatan.classList.add("sembunyi");
+  }
+  const tbody = $("isi-jurnal");
+  tbody.replaceChildren();
+  const entri = (status.jurnal_terakhir || []).slice().reverse();
+  if (!entri.length) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 3; td.textContent = "Jurnal masih kosong. Jalankan bot mode paper dulu.";
+    tr.append(td); tbody.append(tr);
+  }
+  for (const e of entri) {
+    const tr = document.createElement("tr");
+    const rincian = Object.entries(e)
+      .filter(([k]) => !["jenis", "ts_utc", "ts_wib"].includes(k))
+      .map(([k, v]) => k + ": " + (typeof v === "object" ? JSON.stringify(v) : v))
+      .join(" | ");
+    for (const nilai of [e.ts_wib || e.ts_utc || "-", e.jenis || "-", rincian]) {
+      const td = document.createElement("td");
+      td.textContent = String(nilai);
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+}
+
+const PETA_FIELD = {
+  mode: "f-mode", simbol: "f-simbol", provider: "f-provider",
+  leverage_maks: "f-leverage", risiko_persen_per_trade: "f-risiko",
+  tp_mode: "f-tp-mode", tp_r_multiple: "f-tp-r",
+  sl_mode: "f-sl-mode", sl_pengali_atr: "f-sl-atr",
+  trailing_aktivasi_r: "f-trailing", cooldown_jam: "f-cooldown",
+};
+
+function tampilSettings(s) {
+  for (const [kunci, id] of Object.entries(PETA_FIELD)) {
+    if (s[kunci] !== undefined) $(id).value = s[kunci];
+  }
+  perbaruiPeringatanLive();
+}
+
+function perbaruiPeringatanLive() {
+  $("peringatan-live").classList.toggle("sembunyi", $("f-mode").value !== "live");
+}
+$("f-mode").addEventListener("change", perbaruiPeringatanLive);
+
+async function muat() {
+  const [status, settings] = await Promise.all([
+    api("/api/status"), api("/api/settings")]);
+  tampilStatus(status.status);
+  tampilSettings(settings.settings);
+}
+
+$("tombol-muat-ulang").addEventListener("click", () => {
+  muat().catch((e) => { $("pesan-simpan").textContent = e.message;
+                        $("pesan-simpan").className = "pesan gagal"; });
+});
+
+$("form-pengaturan").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const pesan = $("pesan-simpan");
+  const data = {};
+  for (const [kunci, id] of Object.entries(PETA_FIELD)) {
+    const el = $(id);
+    data[kunci] = el.type === "number" ? Number(el.value) : el.value;
+  }
+  try {
+    const hasil = await api("/api/settings",
+      {method: "POST", body: JSON.stringify(data)});
+    tampilSettings(hasil.settings);
+    pesan.textContent = hasil.pesan;
+    pesan.className = "pesan ok";
+    const status = await api("/api/status");
+    tampilStatus(status.status);
+  } catch (e) {
+    pesan.textContent = "Gagal menyimpan: " + e.message;
+    pesan.className = "pesan gagal";
+  }
+});
+
+muat().catch((e) => { $("pesan-simpan").textContent = e.message;
+                      $("pesan-simpan").className = "pesan gagal"; });
+setInterval(() => { api("/api/status").then((s) => tampilStatus(s.status))
+                      .catch(() => {}); }, 30000);
+</script>
+</body>
+</html>

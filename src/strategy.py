@@ -151,10 +151,15 @@ def deteksi_pullback(candles15: list[Candle], ema_cepat: list[float | None],
         if penolakan.close >= ema_cepat[-1]:
             return None, "candle penolakan belum close di bawah EMA20"
         swing = swing_high(candles15[-12:]) or max(c.high for c in jendela)
+        trigger = penolakan.low - buffer
+        # SL manual (dashboard): jarak stop = pengali x ATR dari trigger,
+        # menggantikan stop swing + buffer strategi teruji.
+        stop_awal = (trigger + cfg.sl_manual.pengali_atr * atr[-1]
+                     if cfg.sl_manual.aktif else swing + buffer_stop)
         sinyal = Sinyal(
             arah="SHORT", ts=penolakan.ts,
-            harga_trigger=penolakan.low - buffer,
-            stop_awal=swing + buffer_stop,
+            harga_trigger=trigger,
+            stop_awal=stop_awal,
             penolakan_high=penolakan.high, penolakan_low=penolakan.low,
             atr=atr[-1], butuh_konfirmasi=False,
             alasan="pullback zona EMA + penolakan close<EMA20 (SHORT_ONLY)")
@@ -165,10 +170,13 @@ def deteksi_pullback(candles15: list[Candle], ema_cepat: list[float | None],
         if penolakan.close <= ema_cepat[-1]:
             return None, "candle penolakan belum close di atas EMA20"
         swing = swing_low(candles15[-12:]) or min(c.low for c in jendela)
+        trigger = penolakan.high + buffer
+        stop_awal = (trigger - cfg.sl_manual.pengali_atr * atr[-1]
+                     if cfg.sl_manual.aktif else swing - buffer_stop)
         sinyal = Sinyal(
             arah="LONG", ts=penolakan.ts,
-            harga_trigger=penolakan.high + buffer,
-            stop_awal=swing - buffer_stop,
+            harga_trigger=trigger,
+            stop_awal=stop_awal,
             penolakan_high=penolakan.high, penolakan_low=penolakan.low,
             atr=atr[-1], butuh_konfirmasi=cfg.entry.konfirmasi_long,
             alasan="pullback zona EMA + penolakan close>EMA20 (LONG_ONLY)")
