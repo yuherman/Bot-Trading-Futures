@@ -2,18 +2,21 @@
 # Semua angka di sini adalah parameter hasil pengujian sebelumnya;
 # mengubahnya berarti strategi baru yang harus diuji ulang.
 
-mode: dry_run              # dry_run | live (live tetap terkunci: butuh env LIVE_TRADING=true + flag CLI)
+mode: dry_run              # dry_run (simulasi lokal) | testnet (Binance Futures Testnet, uang palsu) | live (terkunci: env LIVE_TRADING=true + flag CLI)
 simbol: BTCUSDT            # kontrak perpetual (di Hyperliquid: BTC)
 modal_awal: 50.0           # ekuitas awal simulasi (USDT)
 
 market_data:
-  # Sumber data pasar publik (tanpa API key): hyperliquid | binance.
+  # Sumber data pasar publik (tanpa API key):
+  # hyperliquid | binance | binance_testnet.
   # Default hyperliquid: venue tempat strategi ini awalnya diuji, dan
-  # API publiknya tidak kena geo-block. Binance bisa mengembalikan
-  # 451 (geo-block) tergantung lokasi mesin; pilih binance hanya bila
-  # API-nya terjangkau dari lokasimu. Funding Hyperliquid settlement
-  # tiap 1 jam (ekivalen per-4j = rate x 4); long/short ratio tidak
-  # tersedia di Hyperliquid sehingga flag log-nya null.
+  # API publiknya tidak kena geo-block. Binance mainnet bisa
+  # mengembalikan 451 (geo-block) tergantung lokasi mesin.
+  # binance_testnet = data Binance Futures Testnet (uang palsu);
+  # mode testnet memaksa provider ini apa pun isi config.
+  # Funding Hyperliquid settlement tiap 1 jam (ekivalen per-4j =
+  # rate x 4); long/short ratio tidak tersedia di Hyperliquid dan
+  # testnet sehingga flag log-nya null.
   provider: hyperliquid
 
 tren:                      # filter tren timeframe 4 jam

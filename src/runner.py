@@ -22,11 +22,12 @@ JENDELA_INDIKATOR = 400  # cukup untuk konvergensi EMA200/ATR
 
 class Pelari:
     def __init__(self, cfg: Config, jurnal: Jurnal | None = None,
-                 notifikasi: bool = False):
+                 notifikasi: bool = False, mesin=None):
         self.cfg = cfg
         self.jurnal = jurnal
         self.notifikasi = notifikasi
-        self.mesin = MesinPaper(cfg=cfg, ekuitas=cfg.modal_awal)
+        # MesinPaper (dry_run/backtest) atau MesinTestnet (order testnet).
+        self.mesin = mesin or MesinPaper(cfg=cfg, ekuitas=cfg.modal_awal)
         self.sideways = FilterSideways(cfg)
         self.batas_harian = BatasRugiHarian(cfg)
         self.cooldown = Cooldown(cfg)
@@ -84,7 +85,15 @@ class Pelari:
         atr_kini = atr15[-1] or 0.0
 
         ekuitas_sebelum = self.mesin.ekuitas
-        kejadian = self.mesin.proses_candle(candle, atr_kini)
+        try:
+            kejadian = self.mesin.proses_candle(candle, atr_kini)
+        except Exception as e:
+            # Error exchange (testnet): catat, jangan cari sinyal baru
+            # siklus ini. 429 pun berhenti di sini per siklus.
+            self._catat("error_exchange", candle.ts, pesan=str(e),
+                        kode=getattr(e, "kode", None))
+            return [{"jenis": "error_exchange", "ts": candle.ts,
+                     "pesan": str(e)}]
         for k in kejadian:
             self._catat(k["jenis"], k["ts"],
                         **{kk: vv for kk, vv in k.items()
@@ -96,7 +105,7 @@ class Pelari:
                     self.cooldown.catat_rugi(k["ts"])
                 if self.notifikasi:
                     kirim_telegram(
-                        f"[paper] exit {k['arah']} pnl {k['pnl_bersih']:+.2f} "
+                        f"[{self.cfg.mode}] exit {k['arah']} pnl {k['pnl_bersih']:+.2f} "
                         f"({k['alasan']}), ekuitas {self.mesin.ekuitas:.2f}")
 
         # Cari sinyal baru hanya bila tidak ada posisi dan tidak ada order.
@@ -151,7 +160,13 @@ class Pelari:
                         alasan="; ".join(penolakan), **dasar)
             return []
 
-        self.mesin.pasang_order(sinyal, ukuran.qty)
+        try:
+            self.mesin.pasang_order(sinyal, ukuran.qty)
+        except Exception as e:
+            self._catat("sinyal_ditolak", candle.ts, arah=sinyal.arah,
+                        trigger=sinyal.harga_trigger, stop=sinyal.stop_awal,
+                        alasan=f"exchange menolak order: {e}", **dasar)
+            return []
         self._catat("sinyal_diterima", candle.ts, arah=sinyal.arah,
                     trigger=sinyal.harga_trigger, stop=sinyal.stop_awal,
                     qty=ukuran.qty, notional=ukuran.notional,
@@ -167,7 +182,7 @@ class Pelari:
                     alasan=sinyal.alasan, **dasar)
         if self.notifikasi:
             kirim_telegram(
-                f"[paper] sinyal {sinyal.arah} trigger "
+                f"[{self.cfg.mode}] sinyal {sinyal.arah} trigger "
                 f"{sinyal.harga_trigger:.2f} stop {sinyal.stop_awal:.2f}")
         return [{"jenis": "sinyal_diterima", "ts": candle.ts,
                  "arah": sinyal.arah}]

@@ -67,7 +67,7 @@ class BiayaCfg:
 
 @dataclass
 class MarketDataCfg:
-    provider: str = "hyperliquid"  # hyperliquid | binance
+    provider: str = "hyperliquid"  # hyperliquid | binance | binance_testnet
 
 
 @dataclass
@@ -90,7 +90,7 @@ class DashboardCfg:
 
 @dataclass
 class Config:
-    mode: str = "dry_run"  # dry_run | live (live tetap terkunci, lihat main)
+    mode: str = "dry_run"  # dry_run | testnet | live (live terkunci)
     simbol: str = "BTCUSDT"
     modal_awal: float = 50.0
     market_data: MarketDataCfg = field(default_factory=MarketDataCfg)
@@ -141,3 +141,28 @@ def muat_config(path: str | Path = "config.yaml") -> Config:
 def env(nama: str) -> str:
     """Ambil variabel lingkungan (rahasia hanya dari sini)."""
     return os.environ.get(nama, "").strip()
+
+
+def muat_env_file(path: str | Path = ".env") -> int:
+    """Muat KEY=VALUE dari .env ke os.environ (stdlib, tanpa dotenv).
+
+    Variabel yang sudah ada di environment tidak ditimpa. Baris kosong
+    dan komentar (#) dilewati; tanda kutip sepasang di nilai dilepas.
+    Mengembalikan jumlah variabel yang dimuat.
+    """
+    p = Path(path)
+    if not p.exists():
+        return 0
+    dimuat = 0
+    for baris in p.read_text(encoding="utf-8").splitlines():
+        baris = baris.strip()
+        if not baris or baris.startswith("#") or "=" not in baris:
+            continue
+        kunci, nilai = baris.split("=", 1)
+        kunci, nilai = kunci.strip(), nilai.strip()
+        if len(nilai) >= 2 and nilai[0] == nilai[-1] and nilai[0] in "\"'":
+            nilai = nilai[1:-1]
+        if kunci and kunci not in os.environ:
+            os.environ[kunci] = nilai
+            dimuat += 1
+    return dimuat

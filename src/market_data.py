@@ -8,6 +8,10 @@ Dua provider di belakang antarmuka yang sama:
   fundingRate, openInterest(+hist), depth, globalLongShortAccountRatio.
   Catatan: API publik Binance bisa mengembalikan 451 (geo-block)
   tergantung lokasi mesin.
+- Binance Futures TESTNET (binance_testnet): endpoint fapi yang sama di
+  testnet.binancefuture.com (uang palsu). Endpoint futures/data/*
+  (long/short ratio, histori OI) tidak tersedia di testnet -> flag log
+  null.
 
 Provider dipilih lewat config.yaml: market_data.provider.
 Retry terbatas dengan backoff; gagal terus atau kena 429 ->
@@ -24,6 +28,7 @@ import requests
 from .indicators import Candle
 
 BINANCE_BASE = "https://fapi.binance.com"
+BINANCE_TESTNET_BASE = "https://testnet.binancefuture.com"
 HYPERLIQUID_BASE = "https://api.hyperliquid.xyz/info"
 
 INTERVAL_MS = {"15m": 15 * 60 * 1000, "1h": 3600 * 1000,
@@ -68,13 +73,15 @@ class BinanceProvider:
     """Provider Binance Futures (REST publik)."""
 
     nama = "binance"
+    base_url = BINANCE_BASE
+    label_sumber = "Binance Futures"
 
     def _get(self, path: str, params: dict | None = None,
              percobaan: int = 3):
         galat_terakhir: Exception | None = None
         for i in range(percobaan):
             try:
-                r = requests.get(BINANCE_BASE + path, params=params or {},
+                r = requests.get(self.base_url + path, params=params or {},
                                  timeout=15)
                 if r.status_code == 429:
                     raise MarketDataError(
@@ -82,8 +89,8 @@ class BinanceProvider:
                 if r.status_code == 451:
                     raise MarketDataError(
                         "Binance menolak dari lokasi ini (451 geo-block) — "
-                        "ganti market_data.provider ke hyperliquid di "
-                        "config.yaml")
+                        "ganti market_data.provider ke hyperliquid atau "
+                        "binance_testnet di config.yaml")
                 r.raise_for_status()
                 return r.json()
             except MarketDataError:
@@ -132,7 +139,7 @@ class BinanceProvider:
             settlement_terakhir_persen=float(terakhir["fundingRate"]) * 100.0,
             settlement_sebelumnya_persen=(
                 float(sebelumnya["fundingRate"]) * 100.0),
-            sumber="Binance Futures premiumIndex + fundingRate",
+            sumber=f"{self.label_sumber} premiumIndex + fundingRate",
         )
 
     def funding_historis(self, simbol: str,
@@ -186,6 +193,26 @@ class BinanceProvider:
             return float(data[-1]["longShortRatio"]) if data else None
         except Exception:
             return None
+
+
+class BinanceTestnetProvider(BinanceProvider):
+    """Binance Futures Testnet: data publik uang palsu.
+
+    futures/data/* (globalLongShortAccountRatio, openInterestHist)
+    mengembalikan 301 di testnet, jadi kedua flag log itu null.
+    """
+
+    nama = "binance_testnet"
+    base_url = BINANCE_TESTNET_BASE
+    label_sumber = "Binance Futures TESTNET"
+
+    def oi_change_persen(self, simbol: str,
+                         periode: str = "1h") -> float | None:
+        return None
+
+    def long_short_ratio(self, simbol: str,
+                         periode: str = "15m") -> float | None:
+        return None
 
 
 def _coin_hyperliquid(simbol: str) -> str:
@@ -318,7 +345,8 @@ class HyperliquidProvider:
 
 
 _PROVIDER = {"hyperliquid": HyperliquidProvider,
-             "binance": BinanceProvider}
+             "binance": BinanceProvider,
+             "binance_testnet": BinanceTestnetProvider}
 
 
 def buat_provider(nama: str):
@@ -327,5 +355,5 @@ def buat_provider(nama: str):
     if kelas is None:
         raise MarketDataError(
             f"market_data.provider tidak dikenal: {nama!r} "
-            "(pilih hyperliquid atau binance)")
+            "(pilih hyperliquid, binance, atau binance_testnet)")
     return kelas()

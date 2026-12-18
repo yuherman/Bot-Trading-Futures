@@ -26,10 +26,10 @@ BATAS = {
 }
 
 PILIHAN = {
-    "mode": ("dry_run", "live"),
+    "mode": ("dry_run", "testnet", "live"),
     "tp_mode": ("auto", "manual"),
     "sl_mode": ("auto", "manual"),
-    "provider": ("hyperliquid", "binance"),
+    "provider": ("hyperliquid", "binance", "binance_testnet"),
 }
 
 KUNCI = tuple(PILIHAN) + tuple(BATAS) + ("simbol",)

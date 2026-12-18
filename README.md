@@ -7,8 +7,9 @@ strategi yang sudah diuji lewat backtest dan paper trade dengan beberapa ide
 operasional tambahan (cooldown setelah rugi, jurnal lengkap, flag log
 order-book/long-short ratio, notifikasi Telegram opsional).
 
-> **Mode live MATI secara default.** Bot ini berjalan dalam mode `paper`
-> (simulasi, tanpa uang sungguhan) atau `backtest`. Mode `live` ditolak
+> **Mode live MATI secara default.** Bot ini berjalan dalam mode `dry_run`
+> (simulasi lokal), `testnet` (Binance Futures Testnet, uang palsu), atau
+> `backtest`. Mode `live` ditolak
 > kecuali variabel lingkungan `LIVE_TRADING=true` DAN flag
 > `--i-understand-the-risk` diberikan, dan implementasi live-nya pun baru
 > kerangka yang **belum teruji**. Jangan pakai uang sungguhan berdasarkan
@@ -76,7 +77,7 @@ Flag-flag terakhir itu **log-saja, bukan gerbang entry**.
 ```bash
 pip install -r requirements.txt
 
-# Dashboard web lokal: atur leverage, mode dry_run/live, TP/SL manual
+# Dashboard web lokal: atur leverage, mode dry_run/testnet/live, TP/SL manual
 python3 -m dashboard.server        # lalu buka http://127.0.0.1:8787
 
 # Backtest replay candle historis (data publik, tanpa API key)
@@ -87,6 +88,10 @@ python3 -m src.main --mode paper
 
 # Paper trade satu siklus saja (untuk cek cepat)
 python3 -m src.main --mode paper --once
+
+# Testnet: order sungguhan ke Binance Futures Testnet (uang palsu).
+# Butuh kunci testnet di .env, lihat bagian Testnet di bawah.
+python3 -m src.main --mode testnet
 ```
 
 Data pasar diambil dari API publik provider terpilih di `config.yaml`
@@ -97,10 +102,61 @@ Data pasar diambil dari API publik provider terpilih di `config.yaml`
   untuk gerbang funding ±0,05%/4j), open interest, dan order book dari
   API info publik Hyperliquid. Long/short ratio dan perubahan OI historis
   tidak tersedia di sana, jadi flag log-nya `null` di jurnal.
-- **`binance`**: Binance Futures (klines, funding, open interest, order
-  book, long/short ratio). API publiknya bisa mengembalikan 451
+- **`binance`**: Binance Futures mainnet (klines, funding, open interest,
+  order book, long/short ratio). API publiknya bisa mengembalikan 451
   (geo-block) tergantung lokasi mesin. Memakai Binance adalah perubahan
   venue dari pengujian awal; hasilnya bisa berbeda dan perlu diuji ulang.
+- **`binance_testnet`**: Binance Futures Testnet (uang palsu). Endpoint
+  publik yang sama di `testnet.binancefuture.com`; long/short ratio dan
+  histori OI tidak tersedia di testnet, flag log-nya `null`. Mode
+  `testnet` memaksa provider ini apa pun isi config.
+
+## Mode testnet (Binance Futures Testnet)
+
+Tiga mode bot:
+
+| Mode | Order | Uang | Butuh kunci |
+|---|---|---|---|
+| `dry_run` | tidak ada, fill disimulasikan lokal | simulasi | tidak |
+| `testnet` | sungguhan ke Binance Futures Testnet | palsu (faucet testnet) | kunci testnet di `.env` |
+| `live` | terkunci, tidak mengirim order | sungguhan | — |
+
+Cara memakai testnet:
+
+1. Buka <https://testnet.binancefuture.com>, login (bisa dengan akun
+   GitHub), buat API key di sana. Kunci testnet **berbeda** dari kunci
+   live: jangan pakai kunci live di bot ini, dan kunci testnet tidak
+   bisa dipakai untuk live.
+2. Salin `.env.example` menjadi `.env`, isi `BINANCE_TESTNET_API_KEY`
+   dan `BINANCE_TESTNET_API_SECRET`. Di Windows PowerShell, variabel
+   lingkungan juga bisa diisi per sesi:
+   `$env:BINANCE_TESTNET_API_KEY="..."` lalu jalankan bot dari terminal
+   yang sama. Jangan tempel kunci di chat atau commit ke Git.
+3. Jalankan `python3 -m src.main --mode testnet` (Windows: `py -m
+   src.main --mode testnet`). Mode juga bisa dipilih dari dashboard.
+   Tanpa kunci, bot menolak jalan dan mencetak cara mendapatkannya.
+
+Perilaku eksekusi testnet: leverage diatur dari config saat mulai;
+entry `STOP_MARKET` dipasang ke exchange begitu sinyal diterima (LONG
+setelah konfirmasi L1), kedaluwarsa/invalidasi/sideways = order
+di-cancel; SL `STOP_MARKET` reduceOnly dan TP manual
+`TAKE_PROFIT_MARKET` reduceOnly dipasang setelah fill; trailing T2
+dikelola lokal per candle 15m tertutup dengan cancel+pasang ulang SL.
+Tiap siklus posisi di exchange direkonsiliasi (exchange adalah
+kebenaran) dan semua order dijurnal dengan order id dan statusnya.
+Error API dicatat dengan kode+pesan exchange dan menghentikan entry
+baru siklus itu.
+
+Dua hal yang perlu diketahui:
+
+- **Notional minimum BTCUSDT di testnet $50.** Dengan `modal_awal: 50`
+  dan risiko 0,25%/trade, kebanyakan sinyal akan ditolak
+  `below_min_notional`. Untuk latihan testnet, naikkan `modal_awal`
+  (mis. 1000) di config — ekuitas sizing memang memakai `modal_awal`
+  config + PnL sesi, bukan saldo faucet testnet yang jauh lebih besar,
+  supaya ukuran posisi tetap realistis.
+- Hasil testnet **bukan bukti** strategi profit di live: likuiditas,
+  slippage, dan funding testnet berbeda dari mainnet.
 
 ## Dashboard web
 
@@ -119,14 +175,14 @@ jalan perlu dimulai ulang untuk memuatnya):
 
 | Pengaturan | Arti | Batas |
 |---|---|---|
-| Mode | `dry_run` = simulasi/paper; `live` = uang sungguhan (tetap terkunci, lihat di bawah) | dry_run/live |
+| Mode | `dry_run` = simulasi lokal; `testnet` = Binance Futures Testnet, uang palsu (butuh kunci testnet di `.env`); `live` = uang sungguhan (tetap terkunci) | dry_run/testnet/live |
 | Leverage maks | Batas margin saja, bukan penentu ukuran posisi | 1-20 |
 | Risiko per trade | % ekuitas yang dipertaruhkan ke jarak stop (teruji 0,25%) | 0,05-2% |
 | TP manual | `auto` = hanya trailing stop; `manual` = target tetap sekian R dari entry, posisi ditutup di TP atau trailing/SL mana yang kena duluan | 0,5-10R |
 | SL manual | `auto` = stop swing + 0,5x ATR (teruji); `manual` = jarak stop pengali x ATR14 15m | 0,5-5x ATR |
 | Trailing aktivasi | Profit R sebelum trailing stop aktif (teruji 2,0R) | 0,5-5R |
 | Cooldown | Jeda entry setelah trade rugi (hipotesis) | 0-24 jam |
-| Simbol & provider | Kontrak dan sumber data (`hyperliquid`/`binance`) | - |
+| Simbol & provider | Kontrak dan sumber data (`hyperliquid`/`binance`/`binance_testnet`; mode testnet memaksa `binance_testnet`) | - |
 
 Mengubah parameter dari nilai teruji berarti strategi baru yang harus diuji
 ulang (backtest + paper) sebelum dipercaya.
@@ -154,6 +210,8 @@ Semua parameter ada di `config.yaml` (terkommentari). Rahasia hanya lewat
 variabel lingkungan — salin `.env.example` menjadi `.env` dan isi di sana;
 `.env` sudah masuk `.gitignore` dan tidak boleh di-commit:
 
+- `BINANCE_TESTNET_API_KEY` / `BINANCE_TESTNET_API_SECRET` — mode testnet
+  saja; dibuat di testnet.binancefuture.com, bukan kunci live.
 - `BINANCE_API_KEY` / `BINANCE_API_SECRET` — hanya untuk kerangka mode live.
 - `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` — notifikasi opsional; kosong =
   mati.
@@ -176,12 +234,13 @@ config.yaml          parameter strategi & risiko
 src/indicators.py    EMA, ATR Wilder, swing fraktal
 src/strategy.py      filter tren, filter sideways, sinyal pullback, gerbang funding
 src/risk.py          ukuran posisi, batas rugi harian, cooldown
-src/market_data.py   data publik Hyperliquid/Binance (tanpa API key)
+src/market_data.py   data publik Hyperliquid/Binance/Testnet (tanpa API key)
+src/exchange_testnet.py eksekutor Binance Futures Testnet (HMAC, rekonsiliasi)
 src/paper.py         simulator fill/SL/trailing/ekuitas
 src/journal.py       jurnal JSONL (UTC + WIB)
 src/notify.py        notifikasi Telegram opsional
 src/backtest.py      replay historis + laporan ringkas
-src/main.py          CLI paper/backtest (+ kerangka live terkunci)
+src/main.py          CLI dry_run/testnet/backtest (+ kerangka live terkunci)
 dashboard/           dashboard web lokal (server stdlib + halaman statis)
 tests/               unit test data sintetis
 ```

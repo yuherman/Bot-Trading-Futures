@@ -55,7 +55,7 @@
 <body>
 <main>
   <h1>Dashboard Bot Trading Futures</h1>
-  <p class="sub">Atur leverage, mode dry_run/live, dan TP/SL manual.
+  <p class="sub">Atur leverage, mode dry_run/testnet/live, dan TP/SL manual.
      Perubahan tersimpan ke <code>config.yaml</code> dan berlaku pada siklus
      bot berikutnya (bot yang sedang jalan perlu dimulai ulang).</p>
 
@@ -84,11 +84,16 @@
         <div>
           <label for="f-mode">Mode</label>
           <select id="f-mode" name="mode">
-            <option value="dry_run">dry_run (simulasi/paper)</option>
-            <option value="live">live (uang sungguhan)</option>
+            <option value="dry_run">dry_run (simulasi lokal, tanpa order)</option>
+            <option value="testnet">testnet (Binance Futures Testnet, uang palsu)</option>
+            <option value="live">live (uang sungguhan, terkunci)</option>
           </select>
-          <div class="bantuan">Memilih live di sini saja tidak mengaktifkan
-            trading sungguhan; lihat peringatan di bawah.</div>
+          <div class="bantuan" id="bantuan-mode">dry_run: simulasi lokal
+            dengan data publik, tidak ada order ke exchange mana pun.
+            testnet: order sungguhan ke Binance Futures Testnet dengan
+            uang palsu (butuh kunci testnet di .env; provider data
+            otomatis binance_testnet). live: uang sungguhan, tetap
+            terkunci — memilihnya di sini saja tidak mengaktifkan apa pun.</div>
         </div>
         <div>
           <label for="f-simbol">Simbol</label>
@@ -100,7 +105,8 @@
           <label for="f-provider">Provider data</label>
           <select id="f-provider" name="provider">
             <option value="hyperliquid">Hyperliquid</option>
-            <option value="binance">Binance</option>
+            <option value="binance">Binance (mainnet, data publik)</option>
+            <option value="binance_testnet">Binance Testnet (uang palsu)</option>
           </select>
         </div>
         <div>
@@ -153,6 +159,17 @@
                  min="0" max="24" step="0.5" required>
           <div class="bantuan">0 = mati. Hipotesis, belum teruji.</div>
         </div>
+      </div>
+
+      <div class="peringatan sembunyi" id="peringatan-testnet">
+        Mode testnet dipilih: bot akan mengirim order sungguhan ke
+        <strong>Binance Futures Testnet</strong> (uang palsu, bukan live).
+        Butuh <code>BINANCE_TESTNET_API_KEY</code> dan
+        <code>BINANCE_TESTNET_API_SECRET</code> di <code>.env</code> —
+        kunci testnet dibuat di testnet.binancefuture.com dan berbeda
+        dari kunci live. Provider data otomatis dipaksa
+        <code>binance_testnet</code>. Notional minimum BTCUSDT di testnet
+        $50, jadi modal_awal $50 sering ditolak below_min_notional.
       </div>
 
       <div class="peringatan sembunyi" id="peringatan-live">
@@ -267,6 +284,7 @@ function tampilSettings(s) {
 
 function perbaruiPeringatanLive() {
   $("peringatan-live").classList.toggle("sembunyi", $("f-mode").value !== "live");
+  $("peringatan-testnet").classList.toggle("sembunyi", $("f-mode").value !== "testnet");
 }
 $("f-mode").addEventListener("change", perbaruiPeringatanLive);
 

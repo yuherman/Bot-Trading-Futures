@@ -27,7 +27,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from src.config import env, muat_config
+from src.config import env, muat_config, muat_env_file
 
 from .settings import baca_settings, settings_dari_config, simpan_settings
 
@@ -210,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--host", default=None)
     parser.add_argument("--port", type=int, default=None)
     args = parser.parse_args(argv)
-
+    muat_env_file(AKAR / ".env")
     cfg = muat_config(args.config)
     host = args.host or env("DASHBOARD_HOST") or cfg.dashboard.host
     port = args.port or int(env("DASHBOARD_PORT") or cfg.dashboard.port)
