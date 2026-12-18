@@ -17,6 +17,7 @@ from src.config import Config, muat_config
 
 # Batas wajar tiap pengaturan numerik: (minimum, maksimum, label).
 BATAS = {
+    "modal_awal": (10.0, 100000.0, "Modal awal (testnet/paper)"),
     "leverage_maks": (1.0, 20.0, "Leverage maks"),
     "risiko_persen_per_trade": (0.05, 2.0, "Risiko per trade (%)"),
     "tp_r_multiple": (0.5, 10.0, "TP manual (R)"),
@@ -39,6 +40,7 @@ def settings_dari_config(cfg: Config) -> dict:
     """Ubah Config menjadi dict datar untuk dashboard/API."""
     return {
         "mode": cfg.mode if cfg.mode in PILIHAN["mode"] else "dry_run",
+        "modal_awal": cfg.modal_awal,
         "simbol": cfg.simbol,
         "provider": cfg.market_data.provider,
         "leverage_maks": cfg.risiko.leverage_maks,
@@ -70,6 +72,14 @@ def validasi_settings(data, saat_ini: dict) -> dict:
             "Pengaturan tidak dikenal: " + ", ".join(sorted(asing)) + ".")
     hasil = dict(saat_ini)
     hasil.update(data)
+    # Kunci numerik yang belum ada (config lama) memakai nilai bawaan
+    # strategi, bukan error.
+    bawaan = {"modal_awal": 50.0, "leverage_maks": 5.0,
+              "risiko_persen_per_trade": 0.25, "tp_r_multiple": 2.0,
+              "sl_pengali_atr": 1.5, "trailing_aktivasi_r": 2.0,
+              "cooldown_jam": 2.0}
+    for kunci, nilai in bawaan.items():
+        hasil.setdefault(kunci, nilai)
 
     for kunci, pilihan in PILIHAN.items():
         nilai = hasil.get(kunci)
@@ -104,6 +114,7 @@ def validasi_settings(data, saat_ini: dict) -> dict:
 # Pemetaan pengaturan datar -> (seksi YAML atau None, kunci YAML, format).
 _PETA_YAML = {
     "mode": (None, "mode"),
+    "modal_awal": (None, "modal_awal"),
     "simbol": (None, "simbol"),
     "provider": ("market_data", "provider"),
     "leverage_maks": ("risiko", "leverage_maks"),

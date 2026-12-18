@@ -26,10 +26,12 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from src.config import env, muat_config, muat_env_file
 
 from .settings import baca_settings, settings_dari_config, simpan_settings
+from .stats import hitung_stats
 
 AKAR = Path(__file__).resolve().parent.parent
 BERKAS_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
@@ -145,7 +147,9 @@ class HandlerDashboard(BaseHTTPRequestHandler):
 
     # -- endpoint ---------------------------------------------------------
     def do_GET(self):  # noqa: N802 - nama stdlib
-        if self.path in ("/", "/index.html", "/static/index.html"):
+        terurai = urlparse(self.path)
+        path, query = terurai.path, parse_qs(terurai.query)
+        if path in ("/", "/index.html", "/static/index.html"):
             if BERKAS_INDEX.exists():
                 self._kirim(200, BERKAS_INDEX.read_bytes(),
                             "text/html; charset=utf-8")
@@ -153,12 +157,31 @@ class HandlerDashboard(BaseHTTPRequestHandler):
                 self._json(404, {"ok": False,
                                  "pesan": "Halaman dashboard tidak ditemukan."})
             return
-        if self.path == "/api/status":
+        if path == "/api/status":
             if self._wajib_token():
                 self._json(200, {"ok": True,
                                  "status": status_bot(self.path_config)})
             return
-        if self.path == "/api/settings":
+        if path == "/api/stats":
+            if self._wajib_token():
+                cfg = muat_config(self.path_config)
+                path_jurnal = Path(cfg.jurnal_path)
+                if not path_jurnal.is_absolute():
+                    path_jurnal = AKAR / path_jurnal
+                ambil = lambda k: (query.get(k) or [""])[0].strip()
+                try:
+                    stats = hitung_stats(
+                        _baca_jurnal(path_jurnal, maks_baris=20000),
+                        dari=ambil("dari"), sampai=ambil("sampai"),
+                        simbol=ambil("simbol"), mode=ambil("mode"),
+                        exit_=ambil("exit"),
+                        simbol_bawaan=cfg.simbol, mode_bawaan=cfg.mode)
+                except ValueError as e:
+                    self._json(400, {"ok": False, "pesan": str(e)})
+                    return
+                self._json(200, {"ok": True, "stats": stats})
+            return
+        if path == "/api/settings":
             if self._wajib_token():
                 self._json(200, {"ok": True,
                                  "settings": baca_settings(self.path_config)})

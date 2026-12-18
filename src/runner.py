@@ -44,6 +44,10 @@ class Pelari:
 
     def _catat(self, jenis: str, ts: int, **data) -> None:
         if self.jurnal:
+            # simbol+mode ikut dicatat agar statistik dashboard bisa
+            # menyaring per simbol/mode secara akurat.
+            data.setdefault("simbol", self.cfg.simbol)
+            data.setdefault("mode", self.cfg.mode)
             self.jurnal.catat(jenis, ts, **data)
 
     def _perbarui_4h(self, candles4h: list[Candle]) -> None:

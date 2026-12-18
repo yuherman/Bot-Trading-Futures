@@ -160,8 +160,15 @@ Dua hal yang perlu diketahui:
 
 ## Dashboard web
 
-Dashboard lokal (Python stdlib saja, tanpa dependensi baru) untuk melihat
-status bot dan mengubah pengaturan tanpa mengedit YAML manual:
+Dashboard lokal (Python stdlib saja, tanpa dependensi baru, tanpa CDN)
+bertema gelap untuk melihat analitik performa, status bot, dan mengubah
+pengaturan tanpa mengedit YAML manual. Sidebar filter (rentang tanggal,
+simbol, mode, tipe exit) menyaring kartu statistik (total trades, win
+rate, net PnL + profit factor, avg win/loss, streak, max drawdown
+streak, gross profit/loss), equity curve, dan distribusi PnL per trade —
+semuanya dihitung dari `logs/journal.jsonl` lewat endpoint `/api/stats`.
+Jurnal kosong menampilkan nol dengan pesan jelas, bukan error. Auto-refresh
+60 detik bisa dimatikan lewat saklar di header:
 
 ```bash
 python3 -m dashboard.server                 # http://127.0.0.1:8787
@@ -176,6 +183,7 @@ jalan perlu dimulai ulang untuk memuatnya):
 | Pengaturan | Arti | Batas |
 |---|---|---|
 | Mode | `dry_run` = simulasi lokal; `testnet` = Binance Futures Testnet, uang palsu (butuh kunci testnet di `.env`); `live` = uang sungguhan (tetap terkunci) | dry_run/testnet/live |
+| Modal awal manual | Ekuitas sizing: di `testnet` naikkan mis. 1000 agar order lolos notional minimum $50; di `dry_run` ini modal paper | 10-100000 USDT |
 | Leverage maks | Batas margin saja, bukan penentu ukuran posisi | 1-20 |
 | Risiko per trade | % ekuitas yang dipertaruhkan ke jarak stop (teruji 0,25%) | 0,05-2% |
 | TP manual | `auto` = hanya trailing stop; `manual` = target tetap sekian R dari entry, posisi ditutup di TP atau trailing/SL mana yang kena duluan | 0,5-10R |

@@ -3,329 +3,497 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard Bot Trading Futures</title>
+<title>Bot Trading Futures — Dashboard</title>
 <style>
-  :root {
-    --bg: #0f1419; --kartu: #1a222c; --teks: #e6edf3; --redup: #9fb0c0;
-    --aksen: #2f81f7; --bahaya: #d29922; --gagal: #f85149; --ok: #3fb950;
-    --garis: #2d3844;
+  :root{
+    --bg:#0b1120; --bg2:#0f172a; --panel:#111c33; --panel2:#16233f;
+    --garis:#22345c; --teks:#e6edf7; --redup:#8fa3c4; --biru:#3b82f6;
+    --hijau:#22c55e; --merah:#ef4444; --ungu:#a78bfa; --kuning:#eab308;
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-         background: var(--bg); color: var(--teks); line-height: 1.45; }
-  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 48px; }
-  h1 { font-size: 1.4rem; margin: 0 0 4px; }
-  h2 { font-size: 1.05rem; margin: 0 0 12px; }
-  .sub { color: var(--redup); margin: 0 0 20px; }
-  .kartu { background: var(--kartu); border: 1px solid var(--garis);
-           border-radius: 10px; padding: 16px; margin-bottom: 16px; }
-  .grid-status { display: grid; gap: 12px;
-                 grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-  .stat .label { color: var(--redup); font-size: .8rem; text-transform: uppercase;
-                 letter-spacing: .04em; }
-  .stat .nilai { font-size: 1.15rem; font-weight: 600; margin-top: 2px;
-                 overflow-wrap: anywhere; }
-  .grid-form { display: grid; gap: 14px;
-               grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-  label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 4px; }
-  .bantuan { color: var(--redup); font-size: .8rem; font-weight: 400; }
-  input, select { width: 100%; padding: 9px 10px; border-radius: 8px;
-                  border: 1px solid var(--garis); background: var(--bg);
-                  color: var(--teks); font-size: 1rem; }
-  button { background: var(--aksen); color: #fff; border: 0; border-radius: 8px;
-           padding: 10px 18px; font-size: 1rem; font-weight: 600; cursor: pointer; }
-  button.sekunder { background: transparent; color: var(--aksen);
-                    border: 1px solid var(--aksen); padding: 7px 14px;
-                    font-size: .9rem; }
-  .peringatan { border: 1px solid var(--bahaya); color: #f0d9a0;
-                background: rgba(210, 153, 34, .12); border-radius: 8px;
-                padding: 12px; margin: 14px 0; }
-  .pesan { margin-top: 12px; min-height: 1.4em; }
-  .pesan.ok { color: var(--ok); } .pesan.gagal { color: var(--gagal); }
-  .tabel-bungkus { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
-  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--garis);
-           vertical-align: top; overflow-wrap: anywhere; }
-  th { color: var(--redup); font-weight: 600; }
-  .baris-judul { display: flex; justify-content: space-between; align-items: center;
-                 gap: 12px; flex-wrap: wrap; }
-  .sembunyi { display: none; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--teks);
+       font:14px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+  .tata{display:flex;min-height:100vh}
+  aside{width:250px;flex:0 0 250px;background:var(--bg2);
+        border-right:1px solid var(--garis);padding:20px 16px}
+  aside h2{font-size:12px;letter-spacing:.14em;color:var(--biru);
+           margin:0 0 16px;display:flex;align-items:center;gap:8px}
+  aside label{display:block;font-size:12px;color:var(--redup);
+              margin:14px 0 5px}
+  aside input,aside select,main input,main select{
+    width:100%;background:var(--panel);color:var(--teks);
+    border:1px solid var(--garis);border-radius:8px;padding:8px 10px;
+    font:inherit}
+  .baris-tanggal{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{background:var(--biru);color:#fff;border:0;border-radius:8px;
+         padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
+  button.sekunder{background:var(--panel2);color:var(--teks);
+                  border:1px solid var(--garis)}
+  button:hover{filter:brightness(1.12)}
+  .tombol-filter{display:grid;grid-template-columns:1fr 1fr;gap:8px;
+                 margin-top:18px}
+  .kaki-sidebar{margin-top:36px;font-size:11px;color:var(--redup);
+                text-align:center}
+  main{flex:1;padding:22px;min-width:0;max-width:1280px;margin:0 auto}
+  .kepala{background:linear-gradient(135deg,#13234a,#0f1d3d);
+          border:1px solid var(--garis);border-radius:14px;
+          padding:24px 26px;margin-bottom:18px}
+  .kepala h1{margin:0;font-size:26px;display:flex;gap:10px;
+             align-items:center}
+  .kepala p{color:var(--redup);margin:8px 0 14px}
+  .badge{display:inline-flex;align-items:center;gap:7px;
+         border:1px solid var(--garis);border-radius:999px;
+         padding:4px 12px;font-size:12px;font-weight:600}
+  .badge .titik{width:8px;height:8px;border-radius:50%;
+                background:var(--hijau)}
+  .badge.testnet{color:var(--kuning)} .badge.testnet .titik{background:var(--kuning)}
+  .badge.live{color:var(--merah)} .badge.live .titik{background:var(--merah)}
+  .saklar{display:inline-flex;align-items:center;gap:7px;margin-left:12px;
+          font-size:12px;color:var(--redup);cursor:pointer}
+  .saklar input{width:auto}
+  .kartu-baris{display:grid;grid-template-columns:repeat(4,1fr);
+               gap:14px;margin-bottom:14px}
+  .kartu{background:var(--panel);border:1px solid var(--garis);
+         border-radius:12px;padding:16px;border-bottom:3px solid var(--biru)}
+  .kartu.merah{border-bottom-color:var(--merah)}
+  .kartu.hijau{border-bottom-color:var(--hijau)}
+  .kartu .label{font-size:11px;letter-spacing:.12em;color:var(--redup)}
+  .kartu .nilai{font-size:28px;font-weight:700;margin:6px 0 2px}
+  .kartu .sub{font-size:12px;color:var(--redup)}
+  .pos{color:var(--hijau)} .neg{color:var(--merah)}
+  .panel{background:var(--panel);border:1px solid var(--garis);
+         border-radius:12px;padding:18px;margin-bottom:14px}
+  .panel h3{margin:0 0 4px;font-size:16px}
+  .panel .ket{color:var(--redup);font-size:12px;margin:0 0 12px}
+  canvas{width:100%;height:220px;display:block}
+  #distribusi{height:90px}
+  .grid-status{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .grid-status .sel{background:var(--panel2);border-radius:8px;padding:10px}
+  .grid-status .label{font-size:11px;color:var(--redup);
+                      letter-spacing:.1em}
+  .grid-status .isi{font-weight:600;margin-top:2px;word-break:break-word}
+  .grid-form{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .grid-form label{display:block;font-size:12px;color:var(--redup);
+                   margin-bottom:5px}
+  .bantuan{font-size:12px;color:var(--redup);margin-top:5px}
+  .peringatan{border:1px solid var(--kuning);color:#fde68a;
+              background:rgba(234,179,8,.08);border-radius:10px;
+              padding:10px 14px;margin:12px 0;display:none}
+  .peringatan.merah{border-color:var(--merah);color:#fecaca;
+                    background:rgba(239,68,68,.08)}
+  #pesan-simpan{margin-left:12px;font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--garis);
+        vertical-align:top}
+  th{color:var(--redup);font-weight:600}
+  .gulir{overflow-x:auto}
+  svg.ikon{width:16px;height:16px;stroke:currentColor;fill:none;
+           stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+           flex:0 0 auto}
+  @media (max-width:900px){
+    .tata{flex-direction:column}
+    aside{width:auto;flex:none;border-right:0;
+          border-bottom:1px solid var(--garis)}
+    .kartu-baris,.grid-status{grid-template-columns:repeat(2,1fr)}
+    .grid-form{grid-template-columns:1fr 1fr}
+  }
+  @media (max-width:540px){
+    .kartu-baris,.grid-status,.grid-form{grid-template-columns:1fr}
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>Dashboard Bot Trading Futures</h1>
-  <p class="sub">Atur leverage, mode dry_run/testnet/live, dan TP/SL manual.
-     Perubahan tersimpan ke <code>config.yaml</code> dan berlaku pada siklus
-     bot berikutnya (bot yang sedang jalan perlu dimulai ulang).</p>
-
-  <section class="kartu" aria-labelledby="judul-status">
-    <div class="baris-judul">
-      <h2 id="judul-status">Status bot</h2>
-      <button type="button" class="sekunder" id="tombol-muat-ulang">Muat ulang</button>
+<div class="tata">
+  <aside>
+    <h2><svg class="ikon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>FILTER</h2>
+    <label>Rentang tanggal (UTC)</label>
+    <div class="baris-tanggal">
+      <input type="date" id="flt-dari" aria-label="Dari tanggal">
+      <input type="date" id="flt-sampai" aria-label="Sampai tanggal">
     </div>
-    <div class="grid-status">
-      <div class="stat"><div class="label">Mode</div><div class="nilai" id="st-mode">-</div></div>
-      <div class="stat"><div class="label">Simbol</div><div class="nilai" id="st-simbol">-</div></div>
-      <div class="stat"><div class="label">Provider data</div><div class="nilai" id="st-provider">-</div></div>
-      <div class="stat"><div class="label">Ekuitas paper terakhir</div><div class="nilai" id="st-ekuitas">-</div></div>
-      <div class="stat"><div class="label">Tren 4H</div><div class="nilai" id="st-tren">-</div></div>
-      <div class="stat"><div class="label">Sideways</div><div class="nilai" id="st-sideways">-</div></div>
-      <div class="stat"><div class="label">Funding terakhir</div><div class="nilai" id="st-funding">-</div></div>
-      <div class="stat"><div class="label">Posisi terbuka</div><div class="nilai" id="st-posisi">-</div></div>
+    <label for="flt-simbol">Simbol</label>
+    <input id="flt-simbol" placeholder="Semua (mis. BTCUSDT)">
+    <label for="flt-mode">Mode</label>
+    <select id="flt-mode">
+      <option value="">Semua</option>
+      <option value="dry_run">dry_run</option>
+      <option value="testnet">testnet</option>
+      <option value="live">live</option>
+    </select>
+    <label for="flt-exit">Tipe exit</label>
+    <select id="flt-exit">
+      <option value="">Semua</option>
+      <option value="stop_loss">Stop loss</option>
+      <option value="trailing_stop">Trailing stop</option>
+      <option value="take_profit_manual">TP manual</option>
+      <option value="akhir_data">Akhir data</option>
+      <option value="exit_exchange">Exit exchange</option>
+    </select>
+    <div class="tombol-filter">
+      <button id="tombol-terapkan" type="button">Terapkan</button>
+      <button id="tombol-reset" type="button" class="sekunder">Reset</button>
     </div>
-    <div class="peringatan sembunyi" id="peringatan-live-status"></div>
-  </section>
+    <div class="kaki-sidebar">Bot Trading Futures<br>Dashboard analitik + pengaturan</div>
+  </aside>
 
-  <section class="kartu" aria-labelledby="judul-pengaturan">
-    <h2 id="judul-pengaturan">Pengaturan</h2>
-    <form id="form-pengaturan">
-      <div class="grid-form">
-        <div>
-          <label for="f-mode">Mode</label>
-          <select id="f-mode" name="mode">
-            <option value="dry_run">dry_run (simulasi lokal, tanpa order)</option>
-            <option value="testnet">testnet (Binance Futures Testnet, uang palsu)</option>
-            <option value="live">live (uang sungguhan, terkunci)</option>
-          </select>
-          <div class="bantuan" id="bantuan-mode">dry_run: simulasi lokal
-            dengan data publik, tidak ada order ke exchange mana pun.
-            testnet: order sungguhan ke Binance Futures Testnet dengan
-            uang palsu (butuh kunci testnet di .env; provider data
-            otomatis binance_testnet). live: uang sungguhan, tetap
-            terkunci — memilihnya di sini saja tidak mengaktifkan apa pun.</div>
-        </div>
-        <div>
-          <label for="f-simbol">Simbol</label>
-          <input id="f-simbol" name="simbol" type="text" maxlength="20"
-                 autocomplete="off" required>
-          <div class="bantuan">Misalnya BTCUSDT.</div>
-        </div>
-        <div>
-          <label for="f-provider">Provider data</label>
-          <select id="f-provider" name="provider">
-            <option value="hyperliquid">Hyperliquid</option>
-            <option value="binance">Binance (mainnet, data publik)</option>
-            <option value="binance_testnet">Binance Testnet (uang palsu)</option>
-          </select>
-        </div>
-        <div>
-          <label for="f-leverage">Leverage maks (1-20)</label>
-          <input id="f-leverage" name="leverage_maks" type="number"
-                 min="1" max="20" step="0.5" required>
-          <div class="bantuan">Hanya batas margin, bukan penentu ukuran posisi.</div>
-        </div>
-        <div>
-          <label for="f-risiko">Risiko per trade % (0,05-2)</label>
-          <input id="f-risiko" name="risiko_persen_per_trade" type="number"
-                 min="0.05" max="2" step="0.05" required>
-          <div class="bantuan">Dihitung ke jarak stop. Teruji di 0,25%.</div>
-        </div>
-        <div>
-          <label for="f-tp-mode">Take-profit (TP)</label>
-          <select id="f-tp-mode" name="tp_mode">
-            <option value="auto">Auto (trailing stop saja)</option>
-            <option value="manual">Manual (target tetap R)</option>
-          </select>
-        </div>
-        <div>
-          <label for="f-tp-r">TP manual (R, 0,5-10)</label>
-          <input id="f-tp-r" name="tp_r_multiple" type="number"
-                 min="0.5" max="10" step="0.1" required>
-          <div class="bantuan">Posisi ditutup di TP atau trailing/SL, mana dulu.</div>
-        </div>
-        <div>
-          <label for="f-sl-mode">Stop-loss (SL)</label>
-          <select id="f-sl-mode" name="sl_mode">
-            <option value="auto">Auto (swing + 0,5x ATR)</option>
-            <option value="manual">Manual (pengali ATR)</option>
-          </select>
-        </div>
-        <div>
-          <label for="f-sl-atr">SL manual (x ATR, 0,5-5)</label>
-          <input id="f-sl-atr" name="sl_pengali_atr" type="number"
-                 min="0.5" max="5" step="0.1" required>
-          <div class="bantuan">Jarak stop = nilai ini x ATR14 15 menit.</div>
-        </div>
-        <div>
-          <label for="f-trailing">Trailing aktivasi (R, 0,5-5)</label>
-          <input id="f-trailing" name="trailing_aktivasi_r" type="number"
-                 min="0.5" max="5" step="0.1" required>
-          <div class="bantuan">Teruji di 2,0R; aktivasi 1R terbukti merugikan.</div>
-        </div>
-        <div>
-          <label for="f-cooldown">Cooldown setelah rugi (jam, 0-24)</label>
-          <input id="f-cooldown" name="cooldown_jam" type="number"
-                 min="0" max="24" step="0.5" required>
-          <div class="bantuan">0 = mati. Hipotesis, belum teruji.</div>
-        </div>
+  <main>
+    <div class="kepala">
+      <h1><svg class="ikon" viewBox="0 0 24 24" style="width:24px;height:24px"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/></svg>Bot Trading Futures</h1>
+      <p>Performance Analytics Dashboard — analisis otomatis performa trading dari jurnal bot.</p>
+      <span class="badge" id="badge-mode"><span class="titik"></span><span id="badge-teks">memuat…</span></span>
+      <label class="saklar"><input type="checkbox" id="saklar-refresh" checked>
+        Auto-refresh 60 detik</label>
+    </div>
+
+    <div class="kartu-baris">
+      <div class="kartu"><div class="label">TOTAL TRADES</div>
+        <div class="nilai" id="k-total" style="color:var(--biru)">–</div>
+        <div class="sub" id="k-total-sub">–</div></div>
+      <div class="kartu merah"><div class="label">WIN RATE</div>
+        <div class="nilai" id="k-winrate">–</div>
+        <div class="sub" id="k-winrate-sub">–</div></div>
+      <div class="kartu merah"><div class="label">NET PNL (USDT)</div>
+        <div class="nilai" id="k-net">–</div>
+        <div class="sub" id="k-net-sub">–</div></div>
+      <div class="kartu"><div class="label">AVG WIN / LOSS</div>
+        <div class="nilai" id="k-avg" style="color:var(--ungu)">–</div>
+        <div class="sub" id="k-avg-sub">–</div></div>
+    </div>
+    <div class="kartu-baris">
+      <div class="kartu"><div class="label">STREAK (KINI / MAKS)</div>
+        <div class="nilai" id="k-streak">–</div>
+        <div class="sub">menang + / kalah − berurutan</div></div>
+      <div class="kartu merah"><div class="label">MAX DRAWDOWN STREAK</div>
+        <div class="nilai neg" id="k-dd">–</div>
+        <div class="sub">kalah berurutan terpanjang</div></div>
+      <div class="kartu hijau"><div class="label">GROSS PROFIT</div>
+        <div class="nilai pos" id="k-gross-profit">–</div>
+        <div class="sub">total trade menang</div></div>
+      <div class="kartu merah"><div class="label">GROSS LOSS</div>
+        <div class="nilai neg" id="k-gross-loss">–</div>
+        <div class="sub">total trade kalah</div></div>
+    </div>
+    <p class="bantuan" id="pesan-stats"></p>
+
+    <div class="panel">
+      <h3>Equity Curve &amp; Distribution</h3>
+      <p class="ket">Pertumbuhan akumulatif PnL dan distribusi hasil trading (per trade selesai, sesuai filter).</p>
+      <canvas id="ekuitas" width="1100" height="220"></canvas>
+      <canvas id="distribusi" width="1100" height="90"></canvas>
+    </div>
+
+    <div class="panel">
+      <h3>Status Bot</h3>
+      <p class="ket">Dari config + jurnal terakhir. Dashboard saja tidak menjalankan bot — bot jalan terpisah di terminal.</p>
+      <div class="grid-status">
+        <div class="sel"><div class="label">MODE</div><div class="isi" id="st-mode">–</div></div>
+        <div class="sel"><div class="label">SIMBOL / PROVIDER</div><div class="isi" id="st-simbol">–</div></div>
+        <div class="sel"><div class="label">EKUITAS TERAKHIR</div><div class="isi" id="st-ekuitas">–</div></div>
+        <div class="sel"><div class="label">POSISI TERBUKA</div><div class="isi" id="st-posisi">–</div></div>
+        <div class="sel"><div class="label">TREN 4H</div><div class="isi" id="st-tren">–</div></div>
+        <div class="sel"><div class="label">SIDEWAYS</div><div class="isi" id="st-sideways">–</div></div>
+        <div class="sel"><div class="label">FUNDING TERAKHIR</div><div class="isi" id="st-funding">–</div></div>
+        <div class="sel"><div class="label">MODAL AWAL (CONFIG)</div><div class="isi" id="st-modal">–</div></div>
       </div>
+      <div class="peringatan merah" id="peringatan-live-status"></div>
+    </div>
 
-      <div class="peringatan sembunyi" id="peringatan-testnet">
-        Mode testnet dipilih: bot akan mengirim order sungguhan ke
-        <strong>Binance Futures Testnet</strong> (uang palsu, bukan live).
-        Butuh <code>BINANCE_TESTNET_API_KEY</code> dan
-        <code>BINANCE_TESTNET_API_SECRET</code> di <code>.env</code> —
-        kunci testnet dibuat di testnet.binancefuture.com dan berbeda
-        dari kunci live. Provider data otomatis dipaksa
-        <code>binance_testnet</code>. Notional minimum BTCUSDT di testnet
-        $50, jadi modal_awal $50 sering ditolak below_min_notional.
-      </div>
+    <div class="panel">
+      <h3>Pengaturan</h3>
+      <p class="ket">Tersimpan ke <code>config.yaml</code> (backup otomatis). Berlaku setelah bot dimulai ulang.</p>
+      <form id="form-pengaturan">
+        <div class="grid-form">
+          <div><label for="f-mode">Mode</label>
+            <select id="f-mode">
+              <option value="dry_run">dry_run — simulasi lokal</option>
+              <option value="testnet">testnet — Binance Testnet (uang palsu)</option>
+              <option value="live">live — terkunci</option>
+            </select>
+            <div class="bantuan" id="bantuan-mode"></div></div>
+          <div><label for="f-modal">Modal awal manual (USDT)</label>
+            <input id="f-modal" type="number" step="any" min="10" max="100000">
+            <div class="bantuan">Di <b>testnet</b> ini ekuitas sizing — naikkan mis. <b>1000</b> agar order lolos notional minimum $50. Di <b>dry_run</b> ini modal paper.</div></div>
+          <div><label for="f-simbol">Simbol</label>
+            <input id="f-simbol" maxlength="20"></div>
+          <div><label for="f-provider">Provider data</label>
+            <select id="f-provider">
+              <option value="hyperliquid">hyperliquid</option>
+              <option value="binance">binance</option>
+              <option value="binance_testnet">binance_testnet</option>
+            </select></div>
+          <div><label for="f-leverage">Leverage maks (1–20)</label>
+            <input id="f-leverage" type="number" step="any" min="1" max="20"></div>
+          <div><label for="f-risiko">Risiko per trade % (0,05–2)</label>
+            <input id="f-risiko" type="number" step="any" min="0.05" max="2"></div>
+          <div><label for="f-tp-mode">TP manual</label>
+            <select id="f-tp-mode">
+              <option value="auto">auto — trailing saja</option>
+              <option value="manual">manual — target tetap</option>
+            </select></div>
+          <div><label for="f-tp-r">TP manual (R, 0,5–10)</label>
+            <input id="f-tp-r" type="number" step="any" min="0.5" max="10"></div>
+          <div><label for="f-sl-mode">SL manual</label>
+            <select id="f-sl-mode">
+              <option value="auto">auto — swing + 0,5×ATR</option>
+              <option value="manual">manual — pengali ATR</option>
+            </select></div>
+          <div><label for="f-sl-atr">SL manual (×ATR, 0,5–5)</label>
+            <input id="f-sl-atr" type="number" step="any" min="0.5" max="5"></div>
+          <div><label for="f-trailing">Trailing aktivasi (R, 0,5–5)</label>
+            <input id="f-trailing" type="number" step="any" min="0.5" max="5"></div>
+          <div><label for="f-cooldown">Cooldown setelah rugi (jam, 0–24)</label>
+            <input id="f-cooldown" type="number" step="any" min="0" max="24"></div>
+        </div>
+        <div class="peringatan" id="peringatan-testnet">
+          Mode testnet: order sungguhan ke Binance Futures Testnet dengan uang
+          palsu. API key testnet dibaca bot dari file <code>.env</code>
+          (BINANCE_TESTNET_API_KEY/SECRET) — dashboard tidak menampilkan
+          kunci. Provider data dipaksa binance_testnet.</div>
+        <div class="peringatan merah" id="peringatan-live">
+          Mode live di dashboard saja TIDAK mengaktifkan trading sungguhan:
+          bot tetap menolak tanpa env LIVE_TRADING=true dan flag
+          --i-understand-the-risk.</div>
+        <div style="margin-top:16px">
+          <button type="submit" id="tombol-simpan">Simpan pengaturan</button>
+          <span id="pesan-simpan"></span>
+        </div>
+      </form>
+    </div>
 
-      <div class="peringatan sembunyi" id="peringatan-live">
-        Mode live dipilih. Ini <strong>belum</strong> mengaktifkan trading
-        sungguhan: bot tetap menolak live tanpa variabel lingkungan
-        <code>LIVE_TRADING=true</code> dan flag
-        <code>--i-understand-the-risk</code>, dan implementasi live-nya pun
-        baru kerangka yang belum teruji. Strategi ini belum terbukti profit.
-      </div>
-
-      <p><button type="submit" id="tombol-simpan">Simpan pengaturan</button></p>
-      <div class="pesan" id="pesan-simpan" role="status" aria-live="polite"></div>
-    </form>
-  </section>
-
-  <section class="kartu" aria-labelledby="judul-jurnal">
-    <h2 id="judul-jurnal">Jurnal terakhir</h2>
-    <div class="tabel-bungkus">
-      <table>
-        <thead><tr><th>Waktu (WIB)</th><th>Jenis</th><th>Rincian</th></tr></thead>
+    <div class="panel">
+      <h3>Jurnal Terakhir</h3>
+      <p class="ket">20 entri terakhir logs/journal.jsonl.</p>
+      <div class="gulir"><table>
+        <thead><tr><th>Waktu (WIB)</th><th>Jenis</th><th>Detail</th></tr></thead>
         <tbody id="isi-jurnal"></tbody>
-      </table>
+      </table></div>
     </div>
-    <p class="bantuan">Dashboard ini hanya untuk jaringan lokal. Jangan expose
-      ke internet publik tanpa token (<code>DASHBOARD_TOKEN</code>) dan
-      reverse-proxy HTTPS. Dashboard tidak pernah menampilkan API key.</p>
-  </section>
-</main>
+  </main>
+</div>
 
 <script>
 "use strict";
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
+const uang = v => (v < 0 ? "-$" : "$") + Math.abs(v).toFixed(2);
+const tanda = v => (v > 0 ? "+" : "") + v;
 
 function token() { return sessionStorage.getItem("dashboard_token") || ""; }
-
 async function api(path, opsi = {}) {
-  const headers = Object.assign({"Content-Type": "application/json"}, opsi.headers || {});
+  const headers = Object.assign({}, opsi.headers || {});
   if (token()) headers["X-Dashboard-Token"] = token();
-  let respons = await fetch(path, Object.assign({}, opsi, {headers}));
-  if (respons.status === 401) {
-    const diisi = window.prompt("Dashboard ini dilindungi token. Masukkan token:");
+  let res = await fetch(path, Object.assign({}, opsi, {headers}));
+  if (res.status === 401) {
+    const diisi = prompt("Token dashboard (DASHBOARD_TOKEN):");
     if (diisi) {
       sessionStorage.setItem("dashboard_token", diisi);
       headers["X-Dashboard-Token"] = diisi;
-      respons = await fetch(path, Object.assign({}, opsi, {headers}));
+      res = await fetch(path, Object.assign({}, opsi, {headers}));
     }
   }
-  const data = await respons.json().catch(() => ({}));
-  if (!respons.ok) throw new Error(data.pesan || ("HTTP " + respons.status));
-  return data;
+  return res;
 }
 
-function teks(id, nilai) { $(id).textContent = (nilai === null || nilai === undefined || nilai === "") ? "-" : String(nilai); }
+function queryFilter() {
+  const q = new URLSearchParams();
+  const peta = [["dari","flt-dari"],["sampai","flt-sampai"],
+                ["simbol","flt-simbol"],["mode","flt-mode"],
+                ["exit","flt-exit"]];
+  for (const [k, id] of peta) {
+    const v = $(id).value.trim();
+    if (v) q.set(k, v);
+  }
+  const s = q.toString();
+  return s ? "?" + s : "";
+}
 
-function tampilStatus(status) {
-  teks("st-mode", status.mode);
-  teks("st-simbol", status.simbol);
-  teks("st-provider", status.provider);
-  teks("st-ekuitas", "$" + Number(status.ekuitas_paper_terakhir).toFixed(2));
-  teks("st-tren", status.tren_terakhir);
-  teks("st-sideways", status.sideways_terakhir);
-  const f = status.funding_terakhir;
-  teks("st-funding", f ? (Number(f.persen_per_4j).toFixed(4) + "%/4j (" + (f.sumber || "-") + ")") : null);
-  const p = status.posisi_terbuka;
-  teks("st-posisi", p ? (p.arah + " @ " + p.harga_entry + ", stop " + p.stop +
-       (p.target_tp ? ", TP " + Number(p.target_tp).toFixed(2) : "")) : "tidak ada");
+function gambarGaris(canvas, titik) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height, pad = 44;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#8fa3c4"; ctx.font = "12px system-ui";
+  if (!titik.length) {
+    ctx.fillText("Belum ada trade selesai untuk digambar.", pad, H / 2);
+    return;
+  }
+  const nilai = [0, ...titik.map(t => t.kumulatif)];
+  let min = Math.min(...nilai), maks = Math.max(...nilai);
+  if (min === maks) { min -= 1; maks += 1; }
+  const x = i => pad + i * (W - 2 * pad) / (nilai.length - 1 || 1);
+  const y = v => H - 24 - (v - min) * (H - 48) / (maks - min);
+  ctx.strokeStyle = "#22345c"; ctx.lineWidth = 1;
+  for (const v of [min, 0, maks]) {
+    ctx.beginPath(); ctx.moveTo(pad, y(v)); ctx.lineTo(W - pad, y(v));
+    ctx.stroke();
+    ctx.fillText(uang(v), 2, y(v) + 4);
+  }
+  const akhir = nilai[nilai.length - 1];
+  ctx.strokeStyle = akhir >= 0 ? "#22c55e" : "#ef4444";
+  ctx.lineWidth = 2; ctx.beginPath();
+  nilai.forEach((v, i) => i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v)));
+  ctx.stroke();
+  ctx.fillStyle = ctx.strokeStyle;
+  nilai.forEach((v, i) => {
+    ctx.beginPath(); ctx.arc(x(i), y(v), 3, 0, 7); ctx.fill();
+  });
+  canvas.onmousemove = ev => {
+    const r = canvas.getBoundingClientRect();
+    const i = Math.round((ev.clientX - r.left) / r.width * (nilai.length - 1));
+    if (i >= 1 && i < nilai.length) {
+      const t = titik[i - 1];
+      canvas.title = (t.ts_wib || "") + "  PnL " + uang(t.pnl) +
+                     "  kumulatif " + uang(t.kumulatif);
+    }
+  };
+}
+
+function gambarBar(canvas, pnl) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height, pad = 20;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#8fa3c4"; ctx.font = "12px system-ui";
+  if (!pnl.length) {
+    ctx.fillText("Distribusi PnL per trade kosong.", pad, H / 2);
+    return;
+  }
+  const maks = Math.max(...pnl.map(Math.abs), 0.01);
+  const tengah = H / 2, lebar = Math.max(3, (W - 2 * pad) / pnl.length - 2);
+  ctx.strokeStyle = "#22345c";
+  ctx.beginPath(); ctx.moveTo(pad, tengah); ctx.lineTo(W - pad, tengah);
+  ctx.stroke();
+  pnl.forEach((p, i) => {
+    const h = Math.abs(p) / maks * (H / 2 - 8);
+    ctx.fillStyle = p >= 0 ? "#22c55e" : "#ef4444";
+    ctx.fillRect(pad + i * (lebar + 2), p >= 0 ? tengah - h : tengah,
+                 lebar, Math.max(h, 1));
+  });
+}
+
+async function muatStats() {
+  const res = await api("/api/stats" + queryFilter());
+  const data = await res.json();
+  if (!data.ok) { $("pesan-stats").textContent = data.pesan || ""; return; }
+  const s = data.stats;
+  $("k-total").textContent = s.total_trades;
+  $("k-total-sub").textContent =
+    `${s.selesai} selesai · ${s.dibatalkan} dibatalkan · ${s.timeout} timeout`;
+  $("k-winrate").textContent = s.win_rate_persen.toFixed(1) + "%";
+  $("k-winrate").className = "nilai " + (s.win_rate_persen >= 50 ? "pos" : "neg");
+  $("k-winrate-sub").textContent = `${s.menang}W · ${s.kalah}L`;
+  $("k-net").textContent = uang(s.net_pnl);
+  $("k-net").className = "nilai " + (s.net_pnl >= 0 ? "pos" : "neg");
+  $("k-net-sub").textContent = "Profit Factor: " +
+    (s.profit_factor === null ? "— (belum ada loss)"
+                             : s.profit_factor.toFixed(2));
+  $("k-avg").textContent = uang(s.avg_win);
+  $("k-avg-sub").textContent = uang(s.avg_loss) + " avg loss";
+  $("k-streak").textContent =
+    `${tanda(s.streak_kini)} / +${s.streak_maks_menang}`;
+  $("k-dd").textContent = Math.abs(s.streak_maks_kalah) + "L";
+  $("k-gross-profit").textContent = "+" + uang(s.gross_profit);
+  $("k-gross-loss").textContent = uang(s.gross_loss);
+  $("pesan-stats").textContent = s.pesan || "";
+  gambarGaris($("ekuitas"), s.ekuitas_kumulatif);
+  gambarBar($("distribusi"), s.pnl_per_trade);
+}
+
+function detailJurnal(e) {
+  const kunci = ["arah","alasan","pnl_bersih","harga","tren","sideways",
+                 "ekuitas","pesan"];
+  return kunci.filter(k => e[k] !== undefined && e[k] !== null)
+    .map(k => k + ": " + (typeof e[k] === "number"
+         ? e[k].toFixed(4).replace(/0+$/,"").replace(/\.$/,"") : e[k]))
+    .join(" · ");
+}
+
+async function muatStatus() {
+  const res = await api("/api/status");
+  const data = await res.json();
+  if (!data.ok) return;
+  const st = data.status;
+  const badge = $("badge-mode");
+  badge.className = "badge" + (st.mode === "testnet" ? " testnet"
+                               : st.mode === "live" ? " live" : "");
+  $("badge-teks").textContent =
+    st.mode.toUpperCase() + " · " + st.simbol + " · " + st.provider;
+  $("st-mode").textContent = st.mode;
+  $("st-simbol").textContent = st.simbol + " / " + st.provider;
+  $("st-ekuitas").textContent = uang(st.ekuitas_paper_terakhir);
+  $("st-modal").textContent = uang(st.pengaturan.modal_awal);
+  $("st-posisi").textContent = st.posisi_terbuka
+    ? `${st.posisi_terbuka.arah} @ ${st.posisi_terbuka.harga_entry}` : "—";
+  $("st-tren").textContent = st.tren_terakhir || "—";
+  $("st-sideways").textContent = st.sideways_terakhir || "—";
+  const f = st.funding_terakhir;
+  $("st-funding").textContent = f
+    ? `${Number(f.persen_per_4j ?? f.rate_persen ?? 0).toFixed(4)}%/4j`
+    : "—";
   const peringatan = $("peringatan-live-status");
-  if (status.mode === "live") {
-    peringatan.textContent = status.peringatan_live;
-    peringatan.classList.remove("sembunyi");
-  } else {
-    peringatan.classList.add("sembunyi");
-  }
-  const tbody = $("isi-jurnal");
-  tbody.replaceChildren();
-  const entri = (status.jurnal_terakhir || []).slice().reverse();
-  if (!entri.length) {
-    const tr = document.createElement("tr");
-    const td = document.createElement("td");
-    td.colSpan = 3; td.textContent = "Jurnal masih kosong. Jalankan bot mode paper dulu.";
-    tr.append(td); tbody.append(tr);
-  }
-  for (const e of entri) {
-    const tr = document.createElement("tr");
-    const rincian = Object.entries(e)
-      .filter(([k]) => !["jenis", "ts_utc", "ts_wib"].includes(k))
-      .map(([k, v]) => k + ": " + (typeof v === "object" ? JSON.stringify(v) : v))
-      .join(" | ");
-    for (const nilai of [e.ts_wib || e.ts_utc || "-", e.jenis || "-", rincian]) {
-      const td = document.createElement("td");
-      td.textContent = String(nilai);
-      tr.append(td);
-    }
-    tbody.append(tr);
-  }
+  peringatan.style.display = st.mode === "live" ? "block" : "none";
+  peringatan.textContent = st.peringatan_live || "";
+  $("isi-jurnal").innerHTML = (st.jurnal_terakhir || []).slice().reverse()
+    .map(e => `<tr><td>${e.ts_wib || ""}</td><td>${e.jenis || ""}</td>` +
+              `<td>${detailJurnal(e)}</td></tr>`).join("");
 }
 
-const PETA_FIELD = {
-  mode: "f-mode", simbol: "f-simbol", provider: "f-provider",
-  leverage_maks: "f-leverage", risiko_persen_per_trade: "f-risiko",
-  tp_mode: "f-tp-mode", tp_r_multiple: "f-tp-r",
-  sl_mode: "f-sl-mode", sl_pengali_atr: "f-sl-atr",
-  trailing_aktivasi_r: "f-trailing", cooldown_jam: "f-cooldown",
-};
+const PETA_FORM = [
+  ["mode","f-mode"],["modal_awal","f-modal"],["simbol","f-simbol"],
+  ["provider","f-provider"],["leverage_maks","f-leverage"],
+  ["risiko_persen_per_trade","f-risiko"],["tp_mode","f-tp-mode"],
+  ["tp_r_multiple","f-tp-r"],["sl_mode","f-sl-mode"],
+  ["sl_pengali_atr","f-sl-atr"],["trailing_aktivasi_r","f-trailing"],
+  ["cooldown_jam","f-cooldown"]];
+const NUMERIK = new Set(["modal_awal","leverage_maks",
+  "risiko_persen_per_trade","tp_r_multiple","sl_pengali_atr",
+  "trailing_aktivasi_r","cooldown_jam"]);
+const BANTUAN_MODE = {
+  dry_run: "Simulasi lokal, tanpa order ke exchange.",
+  testnet: "Order ke Binance Futures Testnet, uang palsu.",
+  live: "Terkunci: butuh env LIVE_TRADING=true + flag CLI."};
 
-function tampilSettings(s) {
-  for (const [kunci, id] of Object.entries(PETA_FIELD)) {
-    if (s[kunci] !== undefined) $(id).value = s[kunci];
-  }
-  perbaruiPeringatanLive();
+function perbaruiPeringatanMode() {
+  const mode = $("f-mode").value;
+  $("bantuan-mode").textContent = BANTUAN_MODE[mode] || "";
+  $("peringatan-testnet").style.display =
+    mode === "testnet" ? "block" : "none";
+  $("peringatan-live").style.display =
+    mode === "live" ? "block" : "none";
 }
 
-function perbaruiPeringatanLive() {
-  $("peringatan-live").classList.toggle("sembunyi", $("f-mode").value !== "live");
-  $("peringatan-testnet").classList.toggle("sembunyi", $("f-mode").value !== "testnet");
-}
-$("f-mode").addEventListener("change", perbaruiPeringatanLive);
-
-async function muat() {
-  const [status, settings] = await Promise.all([
-    api("/api/status"), api("/api/settings")]);
-  tampilStatus(status.status);
-  tampilSettings(settings.settings);
+async function muatSettings() {
+  const res = await api("/api/settings");
+  const data = await res.json();
+  if (!data.ok) return;
+  for (const [kunci, id] of PETA_FORM) $(id).value = data.settings[kunci];
+  perbaruiPeringatanMode();
 }
 
-$("tombol-muat-ulang").addEventListener("click", () => {
-  muat().catch((e) => { $("pesan-simpan").textContent = e.message;
-                        $("pesan-simpan").className = "pesan gagal"; });
-});
-
-$("form-pengaturan").addEventListener("submit", async (ev) => {
+$("f-mode").addEventListener("change", perbaruiPeringatanMode);
+$("form-pengaturan").addEventListener("submit", async ev => {
   ev.preventDefault();
-  const pesan = $("pesan-simpan");
-  const data = {};
-  for (const [kunci, id] of Object.entries(PETA_FIELD)) {
-    const el = $(id);
-    data[kunci] = el.type === "number" ? Number(el.value) : el.value;
+  const isi = {};
+  for (const [kunci, id] of PETA_FORM) {
+    isi[kunci] = NUMERIK.has(kunci) ? Number($(id).value) : $(id).value;
   }
-  try {
-    const hasil = await api("/api/settings",
-      {method: "POST", body: JSON.stringify(data)});
-    tampilSettings(hasil.settings);
-    pesan.textContent = hasil.pesan;
-    pesan.className = "pesan ok";
-    const status = await api("/api/status");
-    tampilStatus(status.status);
-  } catch (e) {
-    pesan.textContent = "Gagal menyimpan: " + e.message;
-    pesan.className = "pesan gagal";
-  }
+  const res = await api("/api/settings", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(isi)});
+  const data = await res.json();
+  $("pesan-simpan").textContent = data.pesan || "";
+  $("pesan-simpan").className = data.ok ? "pos" : "neg";
+  if (data.ok) { muatStatus(); }
 });
 
-muat().catch((e) => { $("pesan-simpan").textContent = e.message;
-                      $("pesan-simpan").className = "pesan gagal"; });
-setInterval(() => { api("/api/status").then((s) => tampilStatus(s.status))
-                      .catch(() => {}); }, 30000);
+$("tombol-terapkan").addEventListener("click", muatStats);
+$("tombol-reset").addEventListener("click", () => {
+  for (const id of ["flt-dari","flt-sampai","flt-simbol",
+                    "flt-mode","flt-exit"]) $(id).value = "";
+  muatStats();
+});
+async function muatSemua() { await Promise.all([muatStats(), muatStatus()]); }
+muatSettings();
+muatSemua();
+setInterval(() => { if ($("saklar-refresh").checked) muatSemua(); }, 60000);
 </script>
 </body>
 </html>
