@@ -218,6 +218,27 @@ variabel lingkungan — salin `.env.example` menjadi `.env` dan isi di sana;
 - `DASHBOARD_TOKEN` — token dashboard web; kosong = tanpa token (hanya aman
   di localhost).
 
+## Bot terasa lama?
+
+Sebagian memang sifat strateginya, bukan kerusakan:
+
+- **Paper/testnet hanya bertindak tiap candle 15 menit tertutup.** Di
+  antara itu bot menunggu; konsol mencetak hitung mundur candle
+  berikutnya dan heartbeat tiap 30 detik supaya terlihat hidup. Satu
+  baris siklus tiap 15 menit adalah normal.
+- **Tiap siklus selalu dicetak** dengan jam WIB: tren, status sideways,
+  funding, ekuitas, dan alasan tidak entry (mis. "entry diblokir:
+  sideways SIDEWAYS, menunggu konfirmasi tren 4H" atau "sinyal ditolak:
+  notional ... below_min_notional"). Status sideways di-seed dari
+  riwayat candle 4H saat startup, jadi tidak mulai `UNKNOWN` berjam-jam
+  kecuali data memang kurang.
+- **Pengambilan data sudah paralel + cache candle** (`logs/cache_*.json`):
+  siklus pertama mengambil riwayat penuh, siklus berikutnya hanya candle
+  baru. Menghapus file cache aman; bot fetch penuh sekali lagi.
+- **Backtest lebih cepat dengan `--days` lebih kecil**, mis.
+  `py -m src.main --mode backtest --days 7`. Backtest mencetak tahap
+  pengambilan data dan progres replay.
+
 ## Peringatan risiko
 
 Trading futures berleverage bisa menghabiskan modal dengan cepat, termasuk

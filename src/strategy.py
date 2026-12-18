@@ -91,6 +91,23 @@ class FilterSideways:
         detail["status"] = self.status
         return self.status, detail
 
+    def seed(self, closes: list[float], ema_cepat: list[float | None],
+             ema_lambat: list[float | None],
+             atr: list[float | None], maks_candle: int = 80) -> str:
+        """Inisialisasi status dari riwayat candle 4H yang sudah ada.
+
+        Memutar ulang mesin status atas candle-candle terakhir riwayat,
+        seolah bot sudah berjalan sejak dulu — jadi startup tidak mulai
+        UNKNOWN dan memblokir entry berjam-jam menunggu candle 4H baru.
+        UNKNOWN hanya tersisa bila riwayat memang belum cukup untuk
+        menilai kondisi (EMA/ATR belum siap).
+        """
+        mulai = max(0, len(closes) - maks_candle)
+        for i in range(mulai, len(closes)):
+            self.perbarui(closes[:i + 1], ema_cepat[:i + 1],
+                          ema_lambat[:i + 1], atr[:i + 1])
+        return self.status
+
     @property
     def memblokir_entry(self) -> bool:
         return self.status != "TRENDING"

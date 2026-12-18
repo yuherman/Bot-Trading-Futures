@@ -16,14 +16,32 @@ MS_4H = 4 * 3600 * 1000
 
 
 def jalankan_backtest(cfg: Config, hari: int = 60,
-                      jurnal: Jurnal | None = None) -> dict:
+                      jurnal: Jurnal | None = None,
+                      progress: bool = True) -> dict:
+    def _cap(pesan: str) -> None:
+        if progress:
+            print(pesan, flush=True)
+
     provider = market_data.buat_provider(cfg.market_data.provider)
-    candles15 = provider.klines_historis(cfg.simbol, "15m", hari)
-    candles4h = provider.klines_historis(cfg.simbol, "4h", hari)
-    try:
-        riwayat_funding = provider.funding_historis(cfg.simbol, hari)
-    except market_data.MarketDataError:
-        riwayat_funding = []
+    _cap(f"Mengambil data historis {hari} hari {cfg.simbol} via "
+         f"{provider.nama} (15m + 4h + funding, paralel)...")
+
+    def _funding():
+        try:
+            return provider.funding_historis(cfg.simbol, hari)
+        except market_data.MarketDataError:
+            return []
+
+    hasil = market_data.ambil_paralel({
+        "15m": lambda: provider.klines_historis(cfg.simbol, "15m", hari),
+        "4h": lambda: provider.klines_historis(cfg.simbol, "4h", hari),
+        "funding": _funding,
+    })
+    candles15, candles4h = hasil["15m"], hasil["4h"]
+    riwayat_funding = hasil["funding"]
+    _cap(f"Data siap: {len(candles15)} candle 15m, {len(candles4h)} "
+         f"candle 4h, {len(riwayat_funding)} settlement funding. "
+         "Memutar ulang strategi...")
     # Periode settlement dari jarak dua settlement pertama.
     periode_jam = 8.0
     if len(riwayat_funding) >= 2:
@@ -59,13 +77,21 @@ def jalankan_backtest(cfg: Config, hari: int = 60,
                       "persen_per_4j": funding_per_4j,
                       "sumber": f"{provider.nama} funding historis"}
 
+        # Pelari hanya memakai 400 candle terakhir; kirim jendela itu
+        # saja (hasil identik, tanpa menyalin seluruh riwayat tiap candle).
         pelari.langkah(
-            candles4h[:idx_4h], candles15[:i + 1],
+            candles4h[max(0, idx_4h - 400):idx_4h],
+            candles15[max(0, i + 1 - 400):i + 1],
             funding_persen_per_4j=funding_per_4j,
             funding_menormalisasi=menormalisasi,
             funding_detail=detail,
             abaikan_gerbang_funding=not riwayat_funding)
         kurva_ekuitas.append(pelari.mesin.ekuitas)
+        if progress and (i - mulai) % max(1, (len(candles15) - mulai)
+                                          // 10 or 1) == 0 and i > mulai:
+            persen = (i - mulai) / max(1, len(candles15) - mulai) * 100
+            print(f"  replay {persen:.0f}% ({i - mulai}/"
+                  f"{len(candles15) - mulai} candle)", flush=True)
 
     if candles15:
         pelari.mesin.tutup_di_akhir(candles15[-1])

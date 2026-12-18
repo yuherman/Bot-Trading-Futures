@@ -20,7 +20,9 @@ MarketDataError, pemanggil berhenti dengan pesan jelas.
 
 from __future__ import annotations
 
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import requests
@@ -33,6 +35,32 @@ HYPERLIQUID_BASE = "https://api.hyperliquid.xyz/info"
 
 INTERVAL_MS = {"15m": 15 * 60 * 1000, "1h": 3600 * 1000,
                "4h": 4 * 3600 * 1000}
+
+TIMEOUT_DETIK = 10  # per request; retry terbatas tetap berlaku
+
+# Session per thread: koneksi HTTP dipakai ulang (keep-alive) tanpa
+# berbagi objek Session antar-thread.
+_lokal = threading.local()
+
+
+def _session() -> requests.Session:
+    if not hasattr(_lokal, "session"):
+        _lokal.session = requests.Session()
+    return _lokal.session
+
+
+def ambil_paralel(tugas: dict) -> dict:
+    """Jalankan callable independen bersamaan, kembalikan {nama: hasil}.
+
+    Error pertama (urutan dict) diteruskan apa adanya — termasuk
+    MarketDataError 429 yang berarti berhenti. Tugas lain yang sudah
+    terlanjur jalan dibiarkan selesai di latar belakang.
+    """
+    if len(tugas) <= 1:
+        return {nama: fn() for nama, fn in tugas.items()}
+    with ThreadPoolExecutor(max_workers=len(tugas)) as pool:
+        futures = {nama: pool.submit(fn) for nama, fn in tugas.items()}
+        return {nama: f.result() for nama, f in futures.items()}
 
 
 class MarketDataError(RuntimeError):
@@ -81,8 +109,9 @@ class BinanceProvider:
         galat_terakhir: Exception | None = None
         for i in range(percobaan):
             try:
-                r = requests.get(self.base_url + path, params=params or {},
-                                 timeout=15)
+                r = _session().get(self.base_url + path,
+                                   params=params or {},
+                                   timeout=TIMEOUT_DETIK)
                 if r.status_code == 429:
                     raise MarketDataError(
                         "rate limit Binance (429) — berhenti")
@@ -120,10 +149,14 @@ class BinanceProvider:
 
     def funding(self, simbol: str) -> Funding:
         """Funding berjalan + periode settlement + dua settlement terakhir."""
-        premium = self._get("/fapi/v1/premiumIndex", {"symbol": simbol})
+        hasil = ambil_paralel({
+            "premium": lambda: self._get("/fapi/v1/premiumIndex",
+                                         {"symbol": simbol}),
+            "riwayat": lambda: self._get("/fapi/v1/fundingRate",
+                                         {"symbol": simbol, "limit": 5}),
+        })
+        premium, riwayat = hasil["premium"], hasil["riwayat"]
         rate_berjalan = float(premium["lastFundingRate"]) * 100.0
-        riwayat = self._get("/fapi/v1/fundingRate",
-                            {"symbol": simbol, "limit": 5})
         if len(riwayat) < 2:
             raise MarketDataError("riwayat funding tidak cukup")
         riwayat.sort(key=lambda x: x["fundingTime"])
@@ -241,12 +274,18 @@ class HyperliquidProvider:
 
     nama = "hyperliquid"
 
+    def __init__(self):
+        # metaAndAssetCtxs dipakai funding() dan open_interest() dalam
+        # siklus yang sama; cache singkat menghindari request dobel.
+        self._ctx_cache: tuple[float, object] | None = None
+        self._ctx_lock = threading.Lock()
+
     def _post(self, payload: dict, percobaan: int = 3):
         galat_terakhir: Exception | None = None
         for i in range(percobaan):
             try:
-                r = requests.post(HYPERLIQUID_BASE, json=payload,
-                                  timeout=15)
+                r = _session().post(HYPERLIQUID_BASE, json=payload,
+                                    timeout=TIMEOUT_DETIK)
                 if r.status_code == 429:
                     raise MarketDataError(
                         "rate limit Hyperliquid (429) — berhenti")
@@ -283,7 +322,12 @@ class HyperliquidProvider:
             interval, hari)
 
     def _asset_ctx(self, simbol: str) -> dict:
-        meta, ctxs = self._post({"type": "metaAndAssetCtxs"})
+        with self._ctx_lock:
+            if self._ctx_cache and time.time() - self._ctx_cache[0] < 20:
+                meta, ctxs = self._ctx_cache[1]
+            else:
+                meta, ctxs = self._post({"type": "metaAndAssetCtxs"})
+                self._ctx_cache = (time.time(), (meta, ctxs))
         coin = _coin_hyperliquid(simbol)
         for i, aset in enumerate(meta.get("universe", [])):
             if aset.get("name") == coin:
@@ -292,9 +336,12 @@ class HyperliquidProvider:
 
     def funding(self, simbol: str) -> Funding:
         """Funding berjalan (per jam) + dua settlement terakhir."""
-        ctx = self._asset_ctx(simbol)
+        hasil = ambil_paralel({
+            "ctx": lambda: self._asset_ctx(simbol),
+            "riwayat": lambda: self.funding_historis(simbol, hari=2),
+        })
+        ctx, riwayat = hasil["ctx"], hasil["riwayat"]
         rate_berjalan = float(ctx["funding"]) * 100.0  # persen per 1 jam
-        riwayat = self.funding_historis(simbol, hari=2)
         if len(riwayat) < 2:
             raise MarketDataError("riwayat funding tidak cukup")
         return Funding(

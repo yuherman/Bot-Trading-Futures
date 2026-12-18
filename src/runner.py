@@ -22,7 +22,12 @@ JENDELA_INDIKATOR = 400  # cukup untuk konvergensi EMA200/ATR
 
 class Pelari:
     def __init__(self, cfg: Config, jurnal: Jurnal | None = None,
-                 notifikasi: bool = False, mesin=None):
+                 notifikasi: bool = False, mesin=None,
+                 seed_sideways: bool = False):
+        # seed_sideways: mode live/paper/testnet mulai di tengah jalan,
+        # status sideways di-seed dari riwayat 4H. Backtest tidak: replay
+        # memang memberi candle berurutan sejak awal.
+        self.seed_sideways = seed_sideways
         self.cfg = cfg
         self.jurnal = jurnal
         self.notifikasi = notifikasi
@@ -34,6 +39,8 @@ class Pelari:
         self._ts_4h_terakhir: int | None = None
         self.tren = Tren.NO_TRADE
         self.alasan_tren = "belum ada candle 4H"
+        # Alasan siklus terakhir tidak entry (untuk output konsol).
+        self.alasan_terakhir = "belum ada siklus"
 
     def _catat(self, jenis: str, ts: int, **data) -> None:
         if self.jurnal:
@@ -42,6 +49,7 @@ class Pelari:
     def _perbarui_4h(self, candles4h: list[Candle]) -> None:
         if not candles4h or candles4h[-1].ts == self._ts_4h_terakhir:
             return
+        pertama = self._ts_4h_terakhir is None
         self._ts_4h_terakhir = candles4h[-1].ts
         jendela = candles4h[-JENDELA_INDIKATOR:]
         closes = [c.close for c in jendela]
@@ -52,8 +60,15 @@ class Pelari:
         self.tren, self.alasan_tren = status_tren(
             closes[-1], ema_cepat[-1], ema_lambat[-1],
             ema_lambat[-2] if len(ema_lambat) > 1 else None, ema_panjang[-1])
-        status_sw, detail = self.sideways.perbarui(
-            closes, ema_cepat, ema_lambat, atr)
+        if pertama and self.seed_sideways:
+            status_sw = self.sideways.seed(closes, ema_cepat, ema_lambat,
+                                           atr)
+            _, detail = self.sideways.kondisi(closes, ema_cepat,
+                                               ema_lambat, atr)
+            detail["seed_dari_riwayat"] = True
+        else:
+            status_sw, detail = self.sideways.perbarui(
+                closes, ema_cepat, ema_lambat, atr)
         self._catat("filter_4h", candles4h[-1].ts, tren=self.tren.value,
                     alasan_tren=self.alasan_tren, sideways=status_sw,
                     detail_sideways=detail)
@@ -108,7 +123,14 @@ class Pelari:
                         f"[{self.cfg.mode}] exit {k['arah']} pnl {k['pnl_bersih']:+.2f} "
                         f"({k['alasan']}), ekuitas {self.mesin.ekuitas:.2f}")
 
+        if kejadian:
+            self.alasan_terakhir = "; ".join(
+                str(k.get("jenis", "?")) for k in kejadian)
         # Cari sinyal baru hanya bila tidak ada posisi dan tidak ada order.
+        if self.mesin.posisi is not None:
+            self.alasan_terakhir = "posisi terbuka, mengelola posisi"
+        elif self.mesin.order is not None:
+            self.alasan_terakhir = "order entry tertunda menunggu terisi"
         if self.mesin.posisi is None and self.mesin.order is None:
             kejadian += self._cari_sinyal(
                 candle, jendela15, ema_cepat15, ema_lambat15, atr15,
@@ -122,6 +144,9 @@ class Pelari:
         dasar = {"tren": self.tren.value, "sideways": self.sideways.status,
                  "funding": funding_detail, "flag_log": flag_log}
         if self.sideways.memblokir_entry:
+            self.alasan_terakhir = (
+                f"entry diblokir: sideways {self.sideways.status}, "
+                "menunggu konfirmasi tren 4H")
             self._catat("sinyal_ditolak", candle.ts,
                         alasan=f"filter sideways {self.sideways.status}",
                         **dasar)
@@ -132,6 +157,7 @@ class Pelari:
         if sinyal is None:
             # Hanya jurnalkan penolakan yang informatif (bukan "tidak ada
             # pullback" setiap candle) agar jurnal tidak banjir.
+            self.alasan_terakhir = f"tidak entry: {alasan}"
             if "penolakan" in alasan or "konfirmasi" in alasan:
                 self._catat("sinyal_ditolak", candle.ts, alasan=alasan, **dasar)
             return []
@@ -155,6 +181,7 @@ class Pelari:
             penolakan.append(ukuran.alasan)
 
         if penolakan:
+            self.alasan_terakhir = "sinyal ditolak: " + "; ".join(penolakan)
             self._catat("sinyal_ditolak", candle.ts, arah=sinyal.arah,
                         trigger=sinyal.harga_trigger, stop=sinyal.stop_awal,
                         alasan="; ".join(penolakan), **dasar)
@@ -167,6 +194,7 @@ class Pelari:
                         trigger=sinyal.harga_trigger, stop=sinyal.stop_awal,
                         alasan=f"exchange menolak order: {e}", **dasar)
             return []
+        self.alasan_terakhir = f"sinyal {sinyal.arah} diterima"
         self._catat("sinyal_diterima", candle.ts, arah=sinyal.arah,
                     trigger=sinyal.harga_trigger, stop=sinyal.stop_awal,
                     qty=ukuran.qty, notional=ukuran.notional,

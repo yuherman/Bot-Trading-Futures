@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 
 from . import market_data
 from .backtest import format_laporan, jalankan_backtest
@@ -21,11 +22,58 @@ from .config import env, muat_config, muat_env_file
 from .indicators import Candle
 from .journal import Jurnal
 from .exchange_testnet import KlienTestnet, MesinTestnet, TestnetError
+from .cache import CacheCandle
 from .runner import Pelari
 from .strategy import funding_menormalisasi
 
 MS_15M = 15 * 60 * 1000
 MS_4H = 4 * 3600 * 1000
+WIB = timezone(timedelta(hours=7))
+
+# Limit fetch awal. 4H tetap 400: EMA200 sensitif terhadap pemotongan
+# riwayat (limit 300 menggeser EMA200 ~0,7% pada data uji). 15m cukup
+# 200 (EMA50 beda <$0,20 dari limit 400). Siklus berikutnya cache hanya
+# meminta candle baru.
+LIMIT_4H = 400
+LIMIT_15M = 200
+
+
+def cap(pesan: str) -> None:
+    """Cetak dengan jam WIB dan flush — cmd Windows meng-buffer stdout
+    bila tidak di-flush, bot terlihat diam padahal bekerja."""
+    print(f"[{datetime.now(WIB):%H:%M:%S} WIB] {pesan}", flush=True)
+
+
+def _buat_cache(cfg, provider) -> dict:
+    folder = cfg.jurnal_path.rsplit("/", 1)[0] if "/" in cfg.jurnal_path \
+        else "logs"
+    return {
+        "4h": CacheCandle(provider.nama, cfg.simbol, "4h", MS_4H,
+                          LIMIT_4H, folder=folder),
+        "15m": CacheCandle(provider.nama, cfg.simbol, "15m", MS_15M,
+                           LIMIT_15M, folder=folder),
+    }
+
+
+def _tunggu_candle_berikutnya() -> None:
+    """Tidur sampai sesaat setelah candle 15m berikutnya tertutup,
+    dengan hitung mundur + heartbeat tiap 30 detik."""
+    sekarang = time.time()
+    berikut = (int(sekarang // 900) + 1) * 900
+    tutup = datetime.fromtimestamp(berikut, WIB)
+    sisa = berikut + 5 - sekarang
+    cap(f"menunggu candle 15m berikutnya tutup {tutup:%H:%M:%S} WIB "
+        f"({int(sisa // 60)}m {int(sisa % 60):02d}d lagi) — bot hanya "
+        "bertindak tiap candle 15m tertutup")
+    while True:
+        sisa = berikut + 5 - time.time()
+        if sisa <= 0:
+            return
+        time.sleep(min(30, sisa))
+        sisa = berikut + 5 - time.time()
+        if sisa > 30:
+            cap(f"  ... masih menunggu, {int(sisa // 60)}m "
+                f"{int(sisa % 60):02d}d lagi")
 
 
 def _hanya_tertutup(candles: list[Candle], interval_ms: int) -> list[Candle]:
@@ -45,24 +93,32 @@ def provider_untuk_mode(cfg, mode: str) -> tuple[str, bool]:
 
 
 def _siklus_paper(cfg, provider, pelari: Pelari,
-                  ts_terakhir: int | None) -> int | None:
-    candles4h = _hanya_tertutup(
-        provider.klines(cfg.simbol, "4h", limit=400), MS_4H)
-    candles15 = _hanya_tertutup(
-        provider.klines(cfg.simbol, "15m", limit=400), MS_15M)
+                  ts_terakhir: int | None, cache: dict) -> int | None:
+    cap("mengambil data pasar (paralel)...")
+    t0 = time.time()
+    hasil = market_data.ambil_paralel({
+        "4h": lambda: cache["4h"].ambil(provider),
+        "15m": lambda: cache["15m"].ambil(provider),
+    })
+    candles4h = _hanya_tertutup(hasil["4h"], MS_4H)
+    candles15 = _hanya_tertutup(hasil["15m"], MS_15M)
     if not candles15:
-        print("Belum ada candle 15m tertutup.")
+        cap("belum ada candle 15m tertutup.")
         return ts_terakhir
     if ts_terakhir is not None and candles15[-1].ts <= ts_terakhir:
-        return ts_terakhir  # candle yang sama, tunggu berikutnya
+        cap("candle 15m yang sama, menunggu candle berikutnya.")
+        return ts_terakhir
 
-    f = provider.funding(cfg.simbol)
-    flag_log = {
-        "open_interest": provider.open_interest(cfg.simbol),
-        "oi_change_1h_persen": provider.oi_change_persen(cfg.simbol),
-        "order_book_imbalance": provider.order_book_imbalance(cfg.simbol),
-        "long_short_ratio": provider.long_short_ratio(cfg.simbol),
-    }
+    hasil = market_data.ambil_paralel({
+        "funding": lambda: provider.funding(cfg.simbol),
+        "open_interest": lambda: provider.open_interest(cfg.simbol),
+        "oi_change_1h_persen": lambda: provider.oi_change_persen(cfg.simbol),
+        "order_book_imbalance":
+            lambda: provider.order_book_imbalance(cfg.simbol),
+        "long_short_ratio": lambda: provider.long_short_ratio(cfg.simbol),
+    })
+    f = hasil.pop("funding")
+    flag_log = hasil
     kejadian = pelari.langkah(
         candles4h, candles15,
         funding_persen_per_4j=f.persen_per_4j,
@@ -74,32 +130,34 @@ def _siklus_paper(cfg, provider, pelari: Pelari,
             "persen_per_4j": f.persen_per_4j,
             "sumber": f.sumber},
         flag_log=flag_log)
-    print(f"[{cfg.mode}] candle {candles15[-1].ts} close={candles15[-1].close} "
-          f"tren={pelari.tren.value} sideways={pelari.sideways.status} "
-          f"funding={f.persen_per_4j:+.4f}%/4j "
-          f"ekuitas=${pelari.mesin.ekuitas:.2f} kejadian={len(kejadian)}")
+    cap(f"[{cfg.mode}] close={candles15[-1].close} "
+        f"tren={pelari.tren.value} sideways={pelari.sideways.status} "
+        f"funding={f.persen_per_4j:+.4f}%/4j "
+        f"ekuitas=${pelari.mesin.ekuitas:.2f} "
+        f"(data {time.time() - t0:.1f} dtk)")
+    cap(f"  {pelari.alasan_terakhir}")
     for k in kejadian:
-        print("   ", k)
+        cap(f"  kejadian: {k}")
     return candles15[-1].ts
 
 
 def mode_paper(cfg, sekali: bool) -> int:
     jurnal = Jurnal(cfg.jurnal_path)
-    pelari = Pelari(cfg, jurnal=jurnal, notifikasi=True)
+    pelari = Pelari(cfg, jurnal=jurnal, notifikasi=True,
+                    seed_sideways=True)
     provider = market_data.buat_provider(cfg.market_data.provider)
-    print(f"Paper trading (dry_run) {cfg.simbol} via {provider.nama} modal simulasi "
-          f"${cfg.modal_awal:.2f} — BUKAN uang sungguhan. "
-          "Ctrl+C untuk berhenti.")
+    cache = _buat_cache(cfg, provider)
+    cap(f"Paper trading (dry_run) {cfg.simbol} via {provider.nama} modal "
+        f"simulasi ${cfg.modal_awal:.2f} — BUKAN uang sungguhan. "
+        "Ctrl+C untuk berhenti.")
     ts_terakhir: int | None = None
     try:
         while True:
-            ts_terakhir = _siklus_paper(cfg, provider, pelari, ts_terakhir)
+            ts_terakhir = _siklus_paper(cfg, provider, pelari, ts_terakhir,
+                                        cache)
             if sekali:
                 return 0
-            # Tidur sampai sesaat setelah candle 15m berikutnya tertutup.
-            sekarang = time.time()
-            berikut = (int(sekarang // 900) + 1) * 900 + 5
-            time.sleep(max(5, berikut - sekarang))
+            _tunggu_candle_berikutnya()
     except market_data.MarketDataError as e:
         print(f"Berhenti: {e}", file=sys.stderr)
         return 1
@@ -131,7 +189,7 @@ def mode_testnet(cfg, sekali: bool) -> int:
     except TestnetError as e:
         print(f"Berhenti: {e}", file=sys.stderr)
         return 1
-    print(f"TESTNET {cfg.simbol} via Binance Futures Testnet — uang "
+    cap(f"TESTNET {cfg.simbol} via Binance Futures Testnet — uang "
           f"palsu, BUKAN live. Saldo testnet ${saldo:.2f}; ekuitas "
           f"sizing ${cfg.modal_awal:.2f} (modal_awal config); leverage "
           f"{leverage}x. Ctrl+C untuk berhenti.")
@@ -139,17 +197,28 @@ def mode_testnet(cfg, sekali: bool) -> int:
         print(f"Peringatan: sudah ada posisi testnet terbuka "
               f"{posisi_awal.get('positionAmt')} {cfg.simbol} — akan "
               "diadopsi dan dikelola bot.")
+    if cfg.modal_awal < 500:
+        # Perkiraan: risiko 0,25% modal, jarak stop ~1% harga ->
+        # notional ~0,25 x modal_awal. Di bawah modal ~$200 notional
+        # sering di bawah minimum BTCUSDT testnet $50.
+        cap(f"PERINGATAN: modal_awal ${cfg.modal_awal:.2f} kecil untuk "
+            "testnet — notional order kemungkinan di bawah minimum "
+            "BTCUSDT testnet $50 sehingga sinyal ditolak "
+            "below_min_notional. Untuk latihan testnet naikkan "
+            "modal_awal (mis. 1000) di dashboard/config; itu uang "
+            "palsu, bukan modal live.")
     mesin = MesinTestnet(cfg=cfg, klien=klien, jurnal=jurnal)
-    pelari = Pelari(cfg, jurnal=jurnal, notifikasi=True, mesin=mesin)
+    pelari = Pelari(cfg, jurnal=jurnal, notifikasi=True, mesin=mesin,
+                    seed_sideways=True)
+    cache = _buat_cache(cfg, provider)
     ts_terakhir: int | None = None
     try:
         while True:
-            ts_terakhir = _siklus_paper(cfg, provider, pelari, ts_terakhir)
+            ts_terakhir = _siklus_paper(cfg, provider, pelari, ts_terakhir,
+                                        cache)
             if sekali:
                 return 0
-            sekarang = time.time()
-            berikut = (int(sekarang // 900) + 1) * 900 + 5
-            time.sleep(max(5, berikut - sekarang))
+            _tunggu_candle_berikutnya()
     except market_data.MarketDataError as e:
         print(f"Berhenti: {e}", file=sys.stderr)
         return 1
@@ -183,6 +252,10 @@ def mode_live(cfg, paham_risiko: bool) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
     parser = argparse.ArgumentParser(description="Bot Trading Futures")
     parser.add_argument("--mode",
                         choices=["dry_run", "paper", "testnet",
