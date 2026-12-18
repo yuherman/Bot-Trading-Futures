@@ -1,0 +1,57 @@
+# Konfigurasi Bot Trading Futures — strategi trend-pullback.
+# Semua angka di sini adalah parameter hasil pengujian sebelumnya;
+# mengubahnya berarti strategi baru yang harus diuji ulang.
+
+simbol: BTCUSDT            # kontrak perpetual (di Hyperliquid: BTC)
+modal_awal: 50.0           # ekuitas awal simulasi (USDT)
+
+market_data:
+  # Sumber data pasar publik (tanpa API key): hyperliquid | binance.
+  # Default hyperliquid: venue tempat strategi ini awalnya diuji, dan
+  # API publiknya tidak kena geo-block. Binance bisa mengembalikan
+  # 451 (geo-block) tergantung lokasi mesin; pilih binance hanya bila
+  # API-nya terjangkau dari lokasimu. Funding Hyperliquid settlement
+  # tiap 1 jam (ekivalen per-4j = rate x 4); long/short ratio tidak
+  # tersedia di Hyperliquid sehingga flag log-nya null.
+  provider: hyperliquid
+
+tren:                      # filter tren timeframe 4 jam
+  ema_cepat: 20
+  ema_lambat: 50
+  ema_panjang: 200
+
+sideways:                  # filter sideways timeframe 4 jam
+  jarak_ema_maks_atr: 0.30     # |EMA20-EMA50| <= 0,30 x ATR14
+  slope_ema_maks_atr: 0.15     # gerak EMA50 3 candle <= 0,15 x ATR14
+  lintasan_min: 3              # >=3 lintasan EMA20 dalam 8 transisi
+  candle_konfirmasi: 2         # candle kandidat berurutan utk masuk/keluar
+
+entry:                     # entry timeframe 15 menit
+  atr_periode: 14
+  jendela_pullback: 6          # candle terakhir utk mencari sentuhan zona EMA
+  buffer_atr: 0.05             # buffer order stop di luar ekstrem penolakan
+  kedaluwarsa_candle: 3        # order batal bila tidak terisi dlm 3 candle
+  konfirmasi_long: true        # LONG wajib candle berikut close > high penolakan
+
+stop:
+  buffer_swing_atr: 0.5        # stop di luar swing pullback + 0,5 x ATR14
+  trailing_aktivasi_r: 2.0     # trailing aktif setelah profit 2,0R
+  trailing_jarak_atr: 0.5      # jarak trail 0,5 x ATR14
+
+funding:                   # gerbang funding (hipotesis, belum pernah aktif)
+  ambang_persen_per_4j: 0.05   # ekstrem: di luar +/-0,05% per 4 jam
+
+risiko:
+  persen_per_trade: 0.25       # risiko ke stop = 0,25% ekuitas
+  maks_posisi_per_simbol: 1
+  batas_rugi_harian_persen: 1.0  # berhenti entry setelah rugi 1% hari itu
+  leverage_maks: 5             # hanya batas margin, bukan penentu ukuran
+  notional_minimum: 10.0       # USDT; sesuaikan dgn aturan exchange
+  cooldown_setelah_rugi_jam: 2.0 # hipotesis belum teruji; 0 = mati
+
+biaya:                     # asumsi simulasi paper/backtest
+  fee_taker_bps: 5             # 0,05% per sisi
+  slippage_bps: 5              # 0,05% melawan arah fill
+
+jurnal:
+  path: logs/journal.jsonl

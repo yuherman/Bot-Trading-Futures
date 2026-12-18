@@ -1,0 +1,7 @@
+# Kebutuhan mode paper & backtest (data publik, tanpa API key)
+requests>=2.31
+PyYAML>=6.0
+
+# Opsional, hanya untuk kerangka mode live yang belum teruji.
+# Aktifkan baris berikut bila benar-benar akan mengembangkan mode live.
+# ccxt>=4.0
